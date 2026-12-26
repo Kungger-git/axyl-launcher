@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,15 +49,28 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import dev.axyl.launcher.ClockText
 import dev.axyl.launcher.Tuning
@@ -175,7 +189,12 @@ fun HomeScreen(
         val accent = Color(settings.accentColorArgb)
         val unit = density.density * metrics.scale // pixels per design dp
         val screenHeightPx = constraints.maxHeight.toFloat()
-        val stripWidthPx = Tuning.RailTouchWidthDp * unit
+        val stripWidthDp = if (metrics.landscape) {
+            Tuning.RailTouchWidthDp
+        } else {
+            metrics.touchSizeDp(Tuning.RailTouchWidthDp)
+        }
+        val stripWidthPx = stripWidthDp * unit
         val railLocalX = if (metrics.mirrored) {
             Tuning.RailCenterFromEndDp * unit
         } else {
@@ -190,8 +209,8 @@ fun HomeScreen(
         }
 
         val entries = remember(index) { RailEntry.build(index) }
-        val sections = remember(entries, index, settings.rowSpacingDp) {
-            RailSections.build(entries, index, settings.rowSpacingDp)
+        val sections = remember(entries, index, metrics.effectiveRowSpacingDp) {
+            RailSections.build(entries, index, metrics.effectiveRowSpacingDp)
         }
         val sectionsByRailIndex = remember(sections) { sections.associateBy { it.railIndex } }
         val ysDp = remember(entries, metrics.landscape, landscapeGeometry?.railTopDp, landscapeGeometry?.railBottomDp) {
@@ -563,11 +582,7 @@ fun HomeScreen(
                         )
                         // Clock tap opens alarms, date tap opens Today; long-press either still
                         // opens the Widget sheet (clock/date settings).
-                        val clockTapHeightDp = if (settings.calendarShowDate) {
-                            (Tuning.DateTopDp - Tuning.ClockLongPressTopDp - 4f).coerceAtLeast(24f)
-                        } else {
-                            Tuning.ClockLongPressHeightDp
-                        }
+                        val clockTapHeightDp = metrics.portraitClockPressHeightDp(settings.calendarShowDate)
                         val clockPressModifier = landscapeGeometry?.let { geometry ->
                             val b = LandscapeLayout.clockBounds(geometry, settings.calendarShowDate)
                             Modifier
@@ -601,6 +616,8 @@ fun HomeScreen(
                         )
                         if (settings.calendarShowDate) {
                             val dateInteraction = remember { MutableInteractionSource() }
+                            val datePressTopDp = Tuning.ClockLongPressTopDp + clockTapHeightDp
+                            val datePressHeightDp = metrics.portraitDatePressHeightDp()
                             val datePressModifier = landscapeGeometry?.let { geometry ->
                                 val b = LandscapeLayout.datePressBounds(geometry)
                                 Modifier
@@ -609,14 +626,11 @@ fun HomeScreen(
                             } ?: Modifier
                                 .offset(
                                     x = clockPressX,
-                                    y = metrics.dp(Tuning.DateTopDp - 4f),
+                                    y = metrics.dp(datePressTopDp),
                                 )
                                 .size(
                                     width = metrics.dp(Tuning.ClockLongPressWidthDp),
-                                    height = metrics.dp(
-                                        (Tuning.ClockLongPressHeightDp - clockTapHeightDp)
-                                            .coerceAtLeast(24f),
-                                    ),
+                                    height = metrics.dp(datePressHeightDp),
                                 )
                             Box(
                                 modifier = datePressModifier
@@ -650,7 +664,7 @@ fun HomeScreen(
                                 start = if (metrics.mirrored) metrics.dp(Tuning.SearchButtonMarginDp) else 0.dp,
                                 end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.SearchButtonMarginDp),
                             )
-                            .size(metrics.dp(Tuning.SearchButtonSizeDp))
+                            .size(metrics.dp(metrics.touchSizeDp(Tuning.SearchButtonSizeDp)))
                         Box(
                             modifier = searchButtonModifier
                                 .clip(CircleShape)
@@ -681,6 +695,7 @@ fun HomeScreen(
                             iconsMasked = iconsMasked,
                             notificationCounts = notificationCounts,
                             accent = accent,
+                            portraitTopDp = metrics.portraitFavoritesTopDp(settings.calendarShowDate),
                         )
                         HomeGlance(
                             metrics = metrics,
@@ -709,7 +724,9 @@ fun HomeScreen(
                                     bottom = metrics.dp(Tuning.MediaCardBottomDp),
                                 )
                                 .fillMaxWidth()
-                                .height(metrics.dp(Tuning.MediaCardHeightDp))
+                                .height(
+                                    metrics.dp(metrics.touchSizeDp(Tuning.MediaCardHeightDp)),
+                                )
                             MediaCard(
                                 media = mediaState,
                                 metrics = metrics,
@@ -768,7 +785,7 @@ fun HomeScreen(
                 } ?: Modifier
                     .align(if (metrics.mirrored) Alignment.CenterStart else Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .width(metrics.dp(Tuning.RailTouchWidthDp))
+                    .width(metrics.dp(stripWidthDp))
                 Box(
                     modifier = railStripModifier
                         .systemGestureExclusion()
@@ -879,7 +896,100 @@ fun HomeScreen(
                                 }
                             }
                         },
-                )
+                ) {
+                    // The drawn rail fits ~23 entries in < 450 dp, so individual click nodes would
+                    // receive overlapping 48 dp minimum-touch accessibility bounds and point at
+                    // the wrong glyph. Expose the rail as one adjustable target instead: focus it
+                    // to hear the selected entry and its position, swipe up/down (setProgress) or
+                    // use the custom actions to jump sections, without adding pointer input over
+                    // the parent scrubber.
+                    val stripTopDp = if (metrics.landscape && landscapeGeometry != null) {
+                        landscapeGeometry.railStrip.top
+                    } else {
+                        0f
+                    }
+                    val railCount = entries.size
+                    val railIndex = selectedIndex.intValue.coerceIn(0, (railCount - 1).coerceAtLeast(0))
+                    val railLast = (railCount - 1).coerceAtLeast(0)
+                    val railLabel = railEntryLabel(entries.getOrNull(railIndex) ?: RailEntry.Star)
+                    val railTopDp = ((ysDp.firstOrNull() ?: 0f) - stripTopDp - Tuning.RailPitchDp)
+                        .coerceAtLeast(0f)
+                    val railBottomDp = ((ysDp.lastOrNull() ?: (metrics.heightDp + stripTopDp)) - stripTopDp +
+                        Tuning.RailPitchDp)
+                    val railHeightDp = (railBottomDp - railTopDp)
+                        .coerceAtLeast(metrics.touchSizeDp(Tuning.MinTouchDp))
+                    val railCustomActions = buildList {
+                        if (railIndex > 0) {
+                            add(
+                                CustomAccessibilityAction("Previous section") {
+                                    selectRail(railIndex - 1)
+                                    true
+                                },
+                            )
+                            add(
+                                CustomAccessibilityAction("Open Favorites") {
+                                    selectRail(0)
+                                    true
+                                },
+                            )
+                        }
+                        if (railIndex < railLast) {
+                            add(
+                                CustomAccessibilityAction("Next section") {
+                                    selectRail(railIndex + 1)
+                                    true
+                                },
+                            )
+                            add(
+                                CustomAccessibilityAction("Open ${Tuning.LauncherSectionTitle}") {
+                                    selectRail(railLast)
+                                    true
+                                },
+                            )
+                        }
+                    }
+                    fun stepRail(delta: Int): Boolean {
+                        val target = (railIndex + delta).coerceIn(0, railLast)
+                        if (target == railIndex) return false
+                        selectRail(target)
+                        return true
+                    }
+                    Box(
+                        modifier = Modifier
+                            .offset(y = metrics.dp(railTopDp))
+                            .fillMaxWidth()
+                            .height(metrics.dp(railHeightDp))
+                            .semantics {
+                                contentDescription = "App rail"
+                                stateDescription = "$railLabel, ${railIndex + 1} of $railCount"
+                                progressBarRangeInfo = ProgressBarRangeInfo(
+                                    current = railIndex.toFloat(),
+                                    range = 0f..railLast.toFloat(),
+                                    steps = (railCount - 2).coerceAtLeast(0),
+                                )
+                                setProgress { value ->
+                                    val target = value.roundToInt().coerceIn(0, railLast)
+                                    selectRail(target)
+                                    true
+                                }
+                                onClick(label = "Select next section") {
+                                    stepRail(1)
+                                    true
+                                }
+                                customActions = railCustomActions
+                            }
+                            .onKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionUp, Key.DirectionLeft -> stepRail(-1)
+                                    Key.DirectionDown, Key.DirectionRight -> stepRail(1)
+                                    Key.Enter, Key.NumPadEnter, Key.Spacebar -> stepRail(1)
+                                    else -> false
+                                }
+                            }
+                            .focusable(),
+                    )
+                }
 
                 if (widgetsOpen) {
                     WidgetsPanel(

@@ -675,7 +675,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         if (homeKeyEntryEligible && event.action == android.view.KeyEvent.ACTION_DOWN &&
             !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
         ) {
@@ -689,7 +689,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun hasLocationPermission(): Boolean =

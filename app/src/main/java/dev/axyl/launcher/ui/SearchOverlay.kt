@@ -74,6 +74,39 @@ fun SearchOverlay(
     onOpenSetting: (String) -> Unit,
     onWebSearch: (String) -> Unit,
 ) {
+    AxylModalDialog(
+        paneTitle = "Search",
+        onDismissRequest = onDismiss,
+        dismissOnBackPress = false,
+    ) {
+        SearchOverlayContent(
+            metrics = metrics,
+            settings = settings,
+            visibleApps = visibleApps,
+            iconVersion = iconVersion,
+            iconFor = iconFor,
+            initialQuery = initialQuery,
+            onDismiss = onDismiss,
+            onLaunchApp = onLaunchApp,
+            onOpenSetting = onOpenSetting,
+            onWebSearch = onWebSearch,
+        )
+    }
+}
+
+@Composable
+private fun SearchOverlayContent(
+    metrics: HomeMetrics,
+    settings: LauncherSettings,
+    visibleApps: List<AppEntry>,
+    iconVersion: Int,
+    iconFor: (String) -> ImageBitmap?,
+    initialQuery: String,
+    onDismiss: () -> Unit,
+    onLaunchApp: (AppEntry) -> Unit,
+    onOpenSetting: (String) -> Unit,
+    onWebSearch: (String) -> Unit,
+) {
     var query by remember { mutableStateOf(initialQuery) }
     val results = remember(query, visibleApps) { SearchEngine.build(query, visibleApps) }
     val accent = Color(settings.accentColorArgb)
@@ -140,7 +173,11 @@ fun SearchOverlay(
         val shape = RoundedCornerShape(metrics.dp(Tuning.SearchPanelCornerDp))
         val fieldShape = RoundedCornerShape(metrics.dp(Tuning.SearchFieldCornerDp))
         val panelPaddingDp = if (metrics.landscape) 4f else Tuning.SearchPanelPaddingDp
-        val fieldHeightDp = if (metrics.landscape) Tuning.LandscapeMinTouchDp else Tuning.SearchFieldHeightDp
+        val fieldHeightDp = if (metrics.landscape) {
+            Tuning.LandscapeMinTouchDp
+        } else {
+            metrics.touchSizeDp(Tuning.SearchFieldHeightDp)
+        }
         val fieldSpacerDp = if (metrics.landscape) 2f else 8f
         val panelModifier = if (landscapeBounds != null) {
             Modifier
@@ -447,7 +484,9 @@ private fun SearchResultRow(
             .fillMaxWidth()
             .height(
                 metrics.dp(
-                    if (metrics.landscape) Tuning.LandscapeMinTouchDp else Tuning.SearchResultRowHeightDp,
+                    metrics.touchSizeDp(
+                        if (metrics.landscape) Tuning.LandscapeMinTouchDp else Tuning.SearchResultRowHeightDp,
+                    ),
                 ),
             )
             .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))

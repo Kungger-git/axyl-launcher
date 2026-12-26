@@ -25,6 +25,7 @@ fun FavoritesList(
     iconsMasked: Boolean = false,
     notificationCounts: Map<String, Int> = emptyMap(),
     accent: Color = Color(Tuning.DefaultAccentArgb),
+    portraitTopDp: Float = Tuning.FavoritesTopDp,
 ) {
     // Re-read the cache whenever the repository reports another background icon load.
     val rows = remember(favorites, iconVersion) { favorites.map { it to iconFor(it.key) } }
@@ -45,7 +46,9 @@ fun FavoritesList(
                         notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
                         accent = accent,
                         modifier = Modifier.offset(
-                            y = metrics.dp(Tuning.FavoritesTopDp + index * metrics.rowSpacingDp),
+                            y = metrics.dp(
+                                portraitTopDp + index * metrics.effectiveRowSpacingDp,
+                            ),
                         ),
                     )
                 }
@@ -56,11 +59,11 @@ fun FavoritesList(
 
     // Landscape: a grid inside the primary pane; two columns of four when rows don't fit.
     val geometry = metrics.landscapeGeometry
-    val grid = remember(favorites.size, geometry, metrics.rowSpacingDp, metrics.iconSizeDp) {
+    val grid = remember(favorites.size, geometry, metrics.rowSpacingDp, metrics.iconSizeDp, metrics.scale) {
         LandscapeLayout.favoritesGrid(
             count = favorites.size,
             geometry = geometry,
-            rowSpacingDp = metrics.rowSpacingDp,
+            rowSpacingDp = metrics.effectiveRowSpacingDp,
             iconSizeDp = metrics.iconSizeDp,
         )
     }

@@ -115,6 +115,7 @@ fun BoxScope.HomeGlance(
             )
             .padding(top = metrics.dp(Tuning.GlanceTopDp))
             .width(metrics.dp(Tuning.GlanceColumnWidthDp))
+            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.MinTouchDp)))
     }.then(
         if (canOpenToday) {
             Modifier.clickable(

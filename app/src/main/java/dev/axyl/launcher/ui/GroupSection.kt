@@ -261,7 +261,7 @@ private fun LauncherRows(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(metrics.dp(metrics.rowSpacingDp)),
+                    .height(metrics.dp(metrics.effectiveRowSpacingDp)),
             ) {
                 Text(
                     text = "No recently installed apps",

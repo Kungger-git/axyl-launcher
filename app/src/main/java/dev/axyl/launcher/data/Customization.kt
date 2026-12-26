@@ -147,4 +147,27 @@ object CustomizationRules {
         val steps = ((clamped - min) / step).roundToInt()
         return (min + steps * step).coerceIn(min, max)
     }
+
+    /** Number of discrete intermediate steps between [min] and [max] for accessible range info. */
+    fun sliderSteps(min: Float, max: Float, step: Float): Int {
+        if (step <= 0f || max <= min) return 0
+        val intervals = ((max - min) / step).roundToInt()
+        return (intervals - 1).coerceAtLeast(0)
+    }
+
+    /** One accessibility step from [value] by [delta] notches, snapped to the slider grid. */
+    fun stepValue(value: Float, delta: Int, min: Float, max: Float, step: Float): Float =
+        snap(value + delta * step, min, max, step)
+
+    /** Moves [key] by [delta] positions in [order], clamping at both ends. */
+    fun moveFavorite(order: List<String>, key: String, delta: Int): List<String> {
+        val from = order.indexOf(key)
+        if (from < 0) return order
+        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (to == from) return order
+        val moved = order.toMutableList()
+        moved.removeAt(from)
+        moved.add(to, key)
+        return moved
+    }
 }

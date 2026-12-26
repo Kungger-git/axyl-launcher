@@ -30,7 +30,69 @@ class LandscapeLayoutTest {
         val m = HomeMetrics(scale = Tuning.layoutScale(384f, 832f), widthDp = 384f, heightDp = 832f)
         assertFalse(m.landscape)
         assertEquals(56.3f, m.effectiveRowSpacingDp, 0.001f)
-        assertEquals(30f, m.touchSizeDp(30f), 0.001f)
+        assertEquals(48f, m.touchSizeDp(30f), 0.001f)
+        assertEquals(48f, m.touchSizeDp(30f) * m.scale, 0.001f)
+        assertEquals(65f, m.touchSizeDp(65f), 0.001f)
+    }
+
+    @Test
+    fun `portrait narrow phone clamps every touch target to 48 physical dp`() {
+        val scale = Tuning.layoutScale(320f, 640f)
+        assertEquals(640f / 832f, scale, 0.0001f)
+        val m = HomeMetrics(scale = scale, widthDp = 320f, heightDp = 640f)
+        assertFalse(m.landscape)
+        val minDesign = Tuning.MinTouchDp / scale
+        assertEquals(minDesign, m.touchSizeDp(30f), 0.001f)
+        assertEquals(Tuning.MinTouchDp, m.touchSizeDp(30f) * scale, 0.001f)
+        assertEquals(minDesign, m.effectiveRowSpacingDp, 0.001f)
+        assertEquals(Tuning.MinTouchDp, m.effectiveRowSpacingDp * scale, 0.001f)
+
+        val clock = m.portraitClockPressHeightDp(showDate = true)
+        val date = m.portraitDatePressHeightDp()
+        val dateTop = Tuning.ClockLongPressTopDp + clock
+        val favoritesTop = m.portraitFavoritesTopDp(showDate = true)
+        assertTrue(clock >= 48f / scale - 0.001f)
+        assertTrue(date >= 48f / scale - 0.001f)
+        assertTrue(dateTop + date <= favoritesTop - Tuning.MinTouchGapDp + 0.001f)
+        assertEquals(48f / scale, date, 0.001f)
+        assertEquals(Tuning.DateTopDp - Tuning.ClockLongPressTopDp - 4f, clock, 0.001f)
+    }
+
+    @Test
+    fun `portrait clock date and favorites targets never overlap and eight favorites fit`() {
+        listOf(384f to 832f, 320f to 640f).forEach { (width, height) ->
+            val m = HomeMetrics(
+                scale = Tuning.layoutScale(width, height),
+                widthDp = width,
+                heightDp = height,
+            )
+            val clock = m.portraitClockPressHeightDp(showDate = true)
+            val date = m.portraitDatePressHeightDp()
+            val dateTop = Tuning.ClockLongPressTopDp + clock
+            val favoritesTop = m.portraitFavoritesTopDp(showDate = true)
+            assertTrue(clock * m.scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(date * m.scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(
+                "clock/date/favorites overlap at ${width}x$height",
+                dateTop + date + Tuning.MinTouchGapDp <= favoritesTop + 0.001f,
+            )
+            val bottom = favoritesTop + Tuning.DefaultFavoriteCount * m.effectiveRowSpacingDp
+            assertTrue("favorites overflow $bottom > $height", bottom * m.scale <= height + 0.001f)
+        }
+    }
+
+    @Test
+    fun `portrait without date keeps the original favorites top and sheet controls stay tappable`() {
+        listOf(384f to 832f, 320f to 640f).forEach { (width, height) ->
+            val scale = Tuning.layoutScale(width, height)
+            val m = HomeMetrics(scale = scale, widthDp = width, heightDp = height)
+            assertEquals(Tuning.FavoritesTopDp, m.portraitFavoritesTopDp(showDate = false), 0.001f)
+            assertTrue(m.touchSizeDp(Tuning.FavoriteEditorAddRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(m.touchSizeDp(Tuning.FavoriteEditorRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(m.touchSizeDp(Tuning.SheetStyleRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(m.touchSizeDp(Tuning.WidgetsTabWidthDp) * scale >= Tuning.MinTouchDp - 0.001f)
+            assertTrue(m.touchSizeDp(Tuning.WidgetsTabHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
+        }
     }
 
     @Test
@@ -89,6 +151,45 @@ class LandscapeLayoutTest {
             font,
             0.001f,
         )
+    }
+
+    @Test
+    fun `landscape date press target ends before the favorites grid starts`() {
+        val insets = EdgeInsetsDp(left = 32f, top = 24f, right = 8f, bottom = 24f)
+        listOf(
+            geo(),
+            geo(mirrored = true),
+            geo(insets),
+            geo(insets, mirrored = true),
+        ).forEach { g ->
+            val date = LandscapeLayout.datePressBounds(g)
+            val grid = LandscapeLayout.favoritesGrid(
+                count = Tuning.DefaultFavoriteCount,
+                geometry = g,
+                rowSpacingDp = Tuning.FavoriteRowHeightDp,
+            )
+            val firstTop = minOf(
+                LandscapeLayout.favoritesCellTopDp(0, grid),
+                LandscapeLayout.favoritesCellTopDp(grid.rowsPerColumn - 1, grid) -
+                    (grid.rowsPerColumn - 1) * grid.rowPitchDp,
+            )
+            assertTrue(
+                "date bottom ${date.bottom} overlaps favorites top $firstTop",
+                date.bottom + 2f <= firstTop,
+            )
+            assertTrue(firstTop >= g.primaryPane.top + Tuning.LandscapeFavoritesTopDp)
+            assertTrue(grid.columns * grid.rowsPerColumn >= Tuning.DefaultFavoriteCount)
+            assertTrue(grid.columns >= 2)
+            val lastBottom = LandscapeLayout.favoritesCellTopDp(grid.rowsPerColumn - 1, grid) + grid.rowPitchDp
+            assertTrue("favorites overflow $lastBottom", lastBottom <= g.safeBounds.bottom + 0.001f)
+        }
+        val defaultGrid = LandscapeLayout.favoritesGrid(
+            count = Tuning.DefaultFavoriteCount,
+            geometry = geo(),
+            rowSpacingDp = Tuning.FavoriteRowHeightDp,
+        )
+        assertEquals(2, defaultGrid.columns)
+        assertEquals(4, defaultGrid.rowsPerColumn)
     }
 
     @Test

@@ -34,6 +34,13 @@ sealed interface RailEntry {
     }
 }
 
+fun railEntryLabel(entry: RailEntry): String = when (entry) {
+    RailEntry.Star -> "Favorites"
+    is RailEntry.Letter -> entry.letter
+    RailEntry.Other -> "#"
+    RailEntry.Launcher -> Tuning.LauncherSectionTitle
+}
+
 /** One held section of the rail: one rail entry after the star, always placed at the group top. */
 @Immutable
 data class RailSection(

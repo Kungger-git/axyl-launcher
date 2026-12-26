@@ -97,10 +97,14 @@ object Tuning {
         return 1f
     }
 
+    // ---------------------------------------------------------------- accessible touch sizing
+    const val MinTouchDp = 48f
+    const val MinTouchGapDp = 2f
+
     // ---------------------------------------------------------------- responsive landscape
-    // Two-pane Home: primary pane (clock + favorites), secondary pane (glance + media),
+    // Two-pane Home: clock + favorites in the primary pane, glance + media in the secondary,
     // separated from the trailing-side rail strip by safe insets. All values are physical dp.
-    const val LandscapeMinTouchDp = 48f
+    const val LandscapeMinTouchDp = MinTouchDp
     const val LandscapeRailReserveDp = 48f
     const val LandscapeRailVerticalInsetDp = 8f
     const val LandscapeRailGlyphPitchFactor = 0.9f
@@ -117,7 +121,8 @@ object Tuning {
     const val LandscapeDatePressHeightDp = 26f
     const val LandscapeSearchButtonTopDp = 8f
     const val LandscapeSearchButtonMarginDp = 20f
-    const val LandscapeFavoritesTopDp = 100f
+    // 2 dp below the landscape date press target (top 62 + 48 dp minimum = 110 dp).
+    const val LandscapeFavoritesTopDp = 112f
     const val LandscapeFavoritesColumnGapDp = 12f
     const val LandscapeIconLabelGapDp = 12f
     const val LandscapeListRowLeftDp = 20f

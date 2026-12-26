@@ -75,6 +75,47 @@ fun AppContextMenu(
     onLaunchShortcut: (String) -> Unit = {},
     iconsMasked: Boolean = false,
 ) {
+    AxylModalDialog(
+        paneTitle = "App options for ${app.label}",
+        onDismissRequest = onDismiss,
+        dismissOnBackPress = false,
+    ) {
+        AppContextMenuContent(
+            app = app,
+            isFavorite = isFavorite,
+            isRenamed = isRenamed,
+            icon = icon,
+            metrics = metrics,
+            accent = accent,
+            onDismiss = onDismiss,
+            onToggleFavorite = onToggleFavorite,
+            onRename = onRename,
+            onHide = onHide,
+            onAppInfo = onAppInfo,
+            onUninstall = onUninstall,
+            onLaunchShortcut = onLaunchShortcut,
+            iconsMasked = iconsMasked,
+        )
+    }
+}
+
+@Composable
+private fun AppContextMenuContent(
+    app: AppEntry,
+    isFavorite: Boolean,
+    isRenamed: Boolean,
+    icon: ImageBitmap?,
+    metrics: HomeMetrics,
+    accent: Color,
+    onDismiss: () -> Unit,
+    onToggleFavorite: (Boolean) -> Unit,
+    onRename: (String?) -> Unit,
+    onHide: () -> Unit,
+    onAppInfo: () -> Unit,
+    onUninstall: () -> Unit,
+    onLaunchShortcut: (String) -> Unit = {},
+    iconsMasked: Boolean = false,
+) {
     var renaming by remember(app.key) { mutableStateOf(false) }
     var draft by remember(app.key) { mutableStateOf(app.label) }
     var shortcuts by remember(app.key) { mutableStateOf(emptyList<AppShortcut>()) }

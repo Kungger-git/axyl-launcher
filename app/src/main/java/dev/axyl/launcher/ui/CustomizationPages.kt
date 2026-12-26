@@ -6,10 +6,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,12 +50,21 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -284,7 +293,7 @@ private fun ClockStyleOptionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(metrics.dp(Tuning.SheetStyleRowHeightDp))
+            .height(metrics.dp(metrics.touchSizeDp(Tuning.SheetStyleRowHeightDp)))
             .clip(shape)
             .background(Tuning.SheetCard)
             .then(
@@ -449,7 +458,9 @@ internal fun FavoritesEditorPage(
     val view = LocalView.current
     val density = LocalDensity.current
     val pitchPx = with(density) {
-        metrics.dp(Tuning.FavoriteEditorRowHeightDp + Tuning.FavoriteEditorRowGapDp).toPx()
+        metrics.dp(
+            metrics.touchSizeDp(Tuning.FavoriteEditorRowHeightDp) + Tuning.FavoriteEditorRowGapDp,
+        ).toPx()
     }
 
     val appsByKey = remember(allApps) { allApps.associateBy { it.key } }
@@ -477,6 +488,15 @@ internal fun FavoritesEditorPage(
 
     fun removeFavorite(key: String) {
         if (key in order) commit(order - key)
+    }
+
+    fun moveFavorite(key: String, delta: Int) {
+        val moved = CustomizationRules.moveFavorite(order, key, delta)
+        if (moved == order) return
+        val newIndex = moved.indexOf(key)
+        commit(moved)
+        val label = appsByKey[key]?.label ?: key
+        view.announceForAccessibility("Moved $label to position ${newIndex + 1} of ${moved.size}")
     }
 
     fun addFavorite(key: String) {
@@ -568,8 +588,8 @@ internal fun FavoritesEditorPage(
             )
         } else {
             Column {
-                order.forEach { key ->
-                    val app = appsByKey[key] ?: return@forEach
+                order.forEachIndexed { position, key ->
+                    val app = appsByKey[key] ?: return@forEachIndexed
                     androidx.compose.runtime.key(app.key) {
                         val icon = remember(app.key, iconVersion) { iconFor(app.key) }
                         FavoriteEditorRow(
@@ -578,10 +598,14 @@ internal fun FavoritesEditorPage(
                             metrics = metrics,
                             accent = accent,
                             iconsMasked = settings.iconShape != IconShape.System,
+                            position = position,
+                            total = order.size,
                             dragging = draggingKey == app.key,
                             dragDelta = dragDelta,
                             onRemove = { removeFavorite(app.key) },
                             onLongPress = { onAppLongPress(app) },
+                            onMoveUp = { moveFavorite(app.key, -1) },
+                            onMoveDown = { moveFavorite(app.key, 1) },
                             onDragStart = { onDragStart(app.key) },
                             onDrag = { dy -> onDrag(app.key, dy) },
                             onDragEnd = { onDragEnd(app.key) },
@@ -674,23 +698,49 @@ private fun FavoriteEditorRow(
     metrics: HomeMetrics,
     accent: Color,
     iconsMasked: Boolean,
+    position: Int,
+    total: Int,
     dragging: Boolean,
     dragDelta: Float,
     onRemove: () -> Unit,
     onLongPress: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) {
-    val rowPitch = Tuning.FavoriteEditorRowHeightDp + Tuning.FavoriteEditorRowGapDp
+    val rowHeight = metrics.touchSizeDp(Tuning.FavoriteEditorRowHeightDp)
+    val rowPitch = rowHeight + Tuning.FavoriteEditorRowGapDp
     val rowShape = RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp))
-    val rowInteraction = remember { MutableInteractionSource() }
     val removeInteraction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnMoveUp by rememberUpdatedState(onMoveUp)
+    val currentOnMoveDown by rememberUpdatedState(onMoveDown)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val moveActions = buildList {
+        if (position > 0) {
+            add(
+                CustomAccessibilityAction("Move up") {
+                    currentOnMoveUp()
+                    true
+                },
+            )
+        }
+        if (position < total - 1) {
+            add(
+                CustomAccessibilityAction("Move down") {
+                    currentOnMoveDown()
+                    true
+                },
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -704,7 +754,7 @@ private fun FavoriteEditorRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = metrics.dp(Tuning.FavoriteEditorRowGapDp))
-                .height(metrics.dp(Tuning.FavoriteEditorRowHeightDp))
+                .height(metrics.dp(rowHeight))
                 .clip(rowShape)
                 .background(if (dragging) Tuning.SheetChipIdle else Tuning.SheetCard),
         ) {
@@ -713,15 +763,22 @@ private fun FavoriteEditorRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .combinedClickable(
-                        interactionSource = rowInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = null,
-                        onLongClickLabel = "App options for ${app.label}",
-                        onLongClick = onLongPress,
-                        onClick = {},
-                    )
+                    .pointerInput(app.key) {
+                        detectTapGestures(
+                            onLongPress = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentOnLongPress()
+                            },
+                        )
+                    }
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = "Item ${position + 1} of $total"
+                        onLongClick(label = "App options for ${app.label}") {
+                            currentOnLongPress()
+                            true
+                        }
+                        customActions = moveActions
+                    }
                     .padding(
                         start = metrics.dp(Tuning.FavoriteEditorCardPaddingDp),
                         end = metrics.dp(4f),
@@ -780,7 +837,11 @@ private fun FavoriteEditorRow(
                             },
                         )
                     }
-                    .semantics { contentDescription = "Reorder ${app.label}" },
+                    .semantics {
+                        contentDescription = "Reorder ${app.label}"
+                        stateDescription = "Item ${position + 1} of $total"
+                        customActions = moveActions
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 DragHandleGlyph(
@@ -806,7 +867,7 @@ private fun AddAppRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(metrics.dp(Tuning.FavoriteEditorAddRowHeightDp))
+            .height(metrics.dp(metrics.touchSizeDp(Tuning.FavoriteEditorAddRowHeightDp)))
             .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
             .background(Tuning.SheetCard)
             .clickable(
@@ -1145,6 +1206,8 @@ private fun SliderSettingCard(
         }
         Spacer(Modifier.height(metrics.dp(Tuning.SliderLabelGapDp)))
         AxylSlider(
+            label = title,
+            valueText = formatValue(shown),
             value = shown,
             min = valueRange.start,
             max = valueRange.endInclusive,
@@ -1176,6 +1239,8 @@ private fun SliderSettingCard(
 
 @Composable
 private fun AxylSlider(
+    label: String,
+    valueText: String,
     value: Float,
     min: Float,
     max: Float,
@@ -1199,9 +1264,47 @@ private fun AxylSlider(
         return CustomizationRules.snap(min + fraction * (max - min), min, max, step)
     }
 
+    val snappedValue = CustomizationRules.snap(value, min, max, step)
+    val decreased = CustomizationRules.stepValue(snappedValue, -1, min, max, step)
+    val increased = CustomizationRules.stepValue(snappedValue, 1, min, max, step)
     Canvas(
         modifier = modifier
             .height(metrics.dp(metrics.touchSizeDp(Tuning.SliderHeightDp)))
+            .semantics {
+                contentDescription = label
+                stateDescription = valueText
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = snappedValue,
+                    range = min..max,
+                    steps = CustomizationRules.sliderSteps(min, max, step),
+                )
+                setProgress { target ->
+                    currentOnValueChange(CustomizationRules.snap(target, min, max, step))
+                    currentOnFinished()
+                    true
+                }
+                val actions = buildList {
+                    if (decreased < snappedValue - 0.0001f) {
+                        add(
+                            CustomAccessibilityAction("Decrease $label") {
+                                currentOnValueChange(decreased)
+                                currentOnFinished()
+                                true
+                            },
+                        )
+                    }
+                    if (increased > snappedValue + 0.0001f) {
+                        add(
+                            CustomAccessibilityAction("Increase $label") {
+                                currentOnValueChange(increased)
+                                currentOnFinished()
+                                true
+                            },
+                        )
+                    }
+                }
+                if (actions.isNotEmpty()) customActions = actions
+            }
             .pointerInput(min, max, step, insetPx) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -1421,7 +1524,7 @@ private fun SettingsToggleCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.dp(Tuning.SheetRowMinHeightDp))
+            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.SheetRowMinHeightDp)))
             .clip(cardShape)
             .background(Tuning.SheetCard)
             .toggleable(
@@ -1482,7 +1585,7 @@ private fun SettingsChevronCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.dp(Tuning.SheetRowMinHeightDp))
+            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.SheetRowMinHeightDp)))
             .clip(cardShape)
             .background(Tuning.SheetCard)
             .clickable(
@@ -1548,7 +1651,7 @@ private fun SettingsActionCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.dp(Tuning.SheetRowMinHeightDp))
+            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.SheetRowMinHeightDp)))
             .clip(cardShape)
             .background(Tuning.SheetCard)
             .clickable(
@@ -1670,7 +1773,7 @@ private fun SimpleSelectableRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.dp(Tuning.SheetRowMinHeightDp))
+            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.SheetRowMinHeightDp)))
             .clip(shape)
             .background(Tuning.SheetCard)
             .then(
@@ -1807,7 +1910,7 @@ internal fun HiddenAppsPage(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = metrics.dp(Tuning.FavoriteEditorAddRowHeightDp))
+                            .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.FavoriteEditorAddRowHeightDp)))
                             .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
                             .background(Tuning.SheetCard)
                             .padding(

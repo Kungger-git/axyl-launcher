@@ -79,6 +79,41 @@ fun TodaySheet(
     actions: HomeActions,
     onDismiss: () -> Unit,
 ) {
+    AxylModalDialog(
+        paneTitle = "Today",
+        onDismissRequest = onDismiss,
+        dismissOnBackPress = false,
+    ) {
+        TodaySheetContent(
+            metrics = metrics,
+            settings = settings,
+            weatherState = weatherState,
+            weatherLocationGranted = weatherLocationGranted,
+            calendarEvents = calendarEvents,
+            calendarAccessGranted = calendarAccessGranted,
+            nextAlarmMillis = nextAlarmMillis,
+            nowMillis = nowMillis,
+            system24Hour = system24Hour,
+            actions = actions,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun TodaySheetContent(
+    metrics: HomeMetrics,
+    settings: LauncherSettings,
+    weatherState: WeatherUiState,
+    weatherLocationGranted: Boolean,
+    calendarEvents: List<CalendarEvent>,
+    calendarAccessGranted: Boolean,
+    nextAlarmMillis: Long?,
+    nowMillis: Long,
+    system24Hour: Boolean,
+    actions: HomeActions,
+    onDismiss: () -> Unit,
+) {
     val accent = Color(settings.accentColorArgb)
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }

@@ -242,8 +242,6 @@ fun WidgetSheet(
         }
     }
 
-    BackHandler(enabled = page != SheetPage.Main) { goBack() }
-
     val nestedConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (source != NestedScrollSource.UserInput || !open || landscape) return Offset.Zero
@@ -273,7 +271,13 @@ fun WidgetSheet(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    AxylModalDialog(
+        paneTitle = sheetPageTitle(page),
+        onDismissRequest = onDismissRequest,
+        dismissOnBackPress = true,
+    ) {
+        BackHandler(enabled = page != SheetPage.Main) { goBack() }
+        Box(Modifier.fillMaxSize()) {
         // Wallpaper/Home dim to 70% black, locked to the same progress as the sheet motion.
         Box(
             modifier = Modifier
@@ -449,6 +453,7 @@ fun WidgetSheet(
                 metrics = metrics,
                 onBack = ::goBack,
             )
+        }
         }
     }
 }

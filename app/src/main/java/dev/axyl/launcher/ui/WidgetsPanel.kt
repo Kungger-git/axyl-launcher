@@ -75,8 +75,8 @@ fun BoxScope.WidgetsTab(
             .align(if (metrics.mirrored) Alignment.TopEnd else Alignment.TopStart)
             .padding(top = metrics.dp(Tuning.WidgetsTabTopDp))
             .size(
-                width = metrics.dp(Tuning.WidgetsTabWidthDp),
-                height = metrics.dp(Tuning.WidgetsTabHeightDp),
+                width = metrics.dp(metrics.touchSizeDp(Tuning.WidgetsTabWidthDp)),
+                height = metrics.dp(metrics.touchSizeDp(Tuning.WidgetsTabHeightDp)),
             )
     }
     Box(
@@ -104,6 +104,31 @@ fun BoxScope.WidgetsTab(
 /** Hosted AppWidgetHostViews in a dark, scrollable panel opened from the Home edge tab. */
 @Composable
 fun WidgetsPanel(
+    metrics: HomeMetrics,
+    pinnedWidgets: List<PinnedWidgetInfo>,
+    widgetHost: WidgetHostManager,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    refreshRevision: Int = 0,
+) {
+    AxylModalDialog(
+        paneTitle = "Widgets",
+        onDismissRequest = onClose,
+        dismissOnBackPress = true,
+    ) {
+        WidgetsPanelContent(
+            metrics = metrics,
+            pinnedWidgets = pinnedWidgets,
+            widgetHost = widgetHost,
+            onClose = onClose,
+            modifier = modifier,
+            refreshRevision = refreshRevision,
+        )
+    }
+}
+
+@Composable
+private fun WidgetsPanelContent(
     metrics: HomeMetrics,
     pinnedWidgets: List<PinnedWidgetInfo>,
     widgetHost: WidgetHostManager,

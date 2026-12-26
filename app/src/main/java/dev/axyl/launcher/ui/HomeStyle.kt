@@ -46,13 +46,39 @@ data class HomeMetrics(
             mirrored = mirrored,
         )
 
-    /** Landscape row pitch never drops below the 48 dp touch minimum; portrait is unchanged. */
+    /** Landscape row pitch never drops below 48 dp; portrait keeps at least 48 physical dp too. */
     val effectiveRowSpacingDp: Float
-        get() = if (landscape) rowSpacingDp.coerceAtLeast(Tuning.LandscapeMinTouchDp) else rowSpacingDp
+        get() = rowSpacingDp.coerceAtLeast(Tuning.MinTouchDp / scale)
 
-    /** Bumps an interactive dimension to the landscape 48 dp minimum without touching portrait. */
+    /**
+     * Expresses a 48 dp physical touch minimum in design dp, so callers can keep passing the
+     * result through [dp] after proportional scaling without shrinking hit targets.
+     */
     fun touchSizeDp(value: Float): Float =
-        if (landscape) value.coerceAtLeast(Tuning.LandscapeMinTouchDp) else value
+        value.coerceAtLeast(Tuning.MinTouchDp / scale)
+
+    /** Clock press covers the clock text and is at least 48 physical dp tall. */
+    fun portraitClockPressHeightDp(showDate: Boolean): Float = touchSizeDp(
+        if (showDate) {
+            (Tuning.DateTopDp - Tuning.ClockLongPressTopDp - 4f).coerceAtLeast(24f)
+        } else {
+            Tuning.ClockLongPressHeightDp
+        },
+    )
+
+    /** Date press grows downward from its visual region to reach 48 physical dp. */
+    fun portraitDatePressHeightDp(): Float = touchSizeDp(
+        (Tuning.ClockLongPressHeightDp -
+            (Tuning.DateTopDp - Tuning.ClockLongPressTopDp - 4f)).coerceAtLeast(24f),
+    )
+
+    /** Portrait favorites start below the clock/date targets; only move down when they need room. */
+    fun portraitFavoritesTopDp(showDate: Boolean): Float {
+        val stackBottom = Tuning.ClockLongPressTopDp +
+            portraitClockPressHeightDp(showDate) +
+            if (showDate) portraitDatePressHeightDp() else 0f
+        return Tuning.FavoritesTopDp.coerceAtLeast(stackBottom + Tuning.MinTouchGapDp)
+    }
 
     /** Group/letter labels sit 1 sp under the favorite label at default settings. */
     val groupLabelSizeSp: Float

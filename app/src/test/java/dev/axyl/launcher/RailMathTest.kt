@@ -5,6 +5,7 @@ import dev.axyl.launcher.apps.AppIndex
 import dev.axyl.launcher.ui.RailEntry
 import dev.axyl.launcher.ui.RailMath
 import dev.axyl.launcher.ui.RailSections
+import dev.axyl.launcher.ui.railEntryLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +47,14 @@ class RailMathTest {
             ),
             entries,
         )
+    }
+
+    @Test
+    fun `rail entry labels are spoken names for every glyph`() {
+        assertEquals("Favorites", railEntryLabel(RailEntry.Star))
+        assertEquals("A", railEntryLabel(RailEntry.Letter("A")))
+        assertEquals("#", railEntryLabel(RailEntry.Other))
+        assertEquals(Tuning.LauncherSectionTitle, railEntryLabel(RailEntry.Launcher))
     }
 
     @Test

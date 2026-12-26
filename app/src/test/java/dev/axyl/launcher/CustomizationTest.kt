@@ -103,6 +103,33 @@ class CustomizationTest {
     }
 
     @Test
+    fun `slider accessibility steps and increments stay on the snapped grid`() {
+        assertEquals(15, CustomizationRules.sliderSteps(Tuning.IconSizeMinDp, Tuning.IconSizeMaxDp, Tuning.SliderStepDp))
+        assertEquals(0, CustomizationRules.sliderSteps(10f, 10f, 1f))
+        assertEquals(0, CustomizationRules.sliderSteps(10f, 20f, 0f))
+        assertEquals(39f, CustomizationRules.stepValue(38f, 1, 30f, 46f, 1f), 0.0001f)
+        assertEquals(46f, CustomizationRules.stepValue(46f, 1, 30f, 46f, 1f), 0.0001f)
+        assertEquals(30f, CustomizationRules.stepValue(30f, -1, 30f, 46f, 1f), 0.0001f)
+        assertEquals(
+            CustomizationRules.snap(12.8f, 10f, 14f, 0.5f),
+            CustomizationRules.stepValue(12.5f, 1, 10f, 14f, 0.5f),
+            0.0001f,
+        )
+    }
+
+    @Test
+    fun `favorite reorder moves one slot clamps and ignores missing keys`() {
+        val order = listOf("a", "b", "c", "d")
+        assertEquals(listOf("a", "c", "b", "d"), CustomizationRules.moveFavorite(order, "c", -1))
+        assertEquals(listOf("a", "b", "d", "c"), CustomizationRules.moveFavorite(order, "c", 1))
+        assertEquals(order, CustomizationRules.moveFavorite(order, "a", -1))
+        assertEquals(order, CustomizationRules.moveFavorite(order, "d", 1))
+        assertEquals(order, CustomizationRules.moveFavorite(order, "missing", 1))
+        assertEquals(order, CustomizationRules.moveFavorite(order, "b", 0))
+        assertEquals(listOf("a", "d", "b", "c"), CustomizationRules.moveFavorite(order, "d", -2))
+    }
+
+    @Test
     fun `defaults match step 3 measurements`() {
         val defaults = LauncherSettings()
         assertEquals(Tuning.FavoriteIconSizeDp, defaults.iconSizeDp, 0f)
