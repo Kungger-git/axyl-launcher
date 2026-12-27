@@ -260,6 +260,7 @@ fun HomeScreen(
             }
         }
         val ysPx = remember(ysDp, unit) { FloatArray(ysDp.size) { ysDp[it] * unit } }
+        val railTouchBoundsDp = remember(ysDp) { RailMath.touchBounds(ysDp) }
 
         // Navigation/content state: 0 is Home, > 0 is a section (letter, # or launcher).
         val selectedIndex = remember { mutableIntStateOf(0) }
@@ -850,134 +851,149 @@ fun HomeScreen(
                     .align(if (metrics.mirrored) Alignment.CenterStart else Alignment.CenterEnd)
                     .fillMaxHeight()
                     .width(metrics.dp(stripWidthDp))
+                val railStripTopDp = if (metrics.landscape && landscapeGeometry != null) {
+                    landscapeGeometry.railStrip.top
+                } else {
+                    0f
+                }
+                val railTouchTopDp = ((railTouchBoundsDp?.start ?: 0f) - railStripTopDp)
+                    .coerceAtLeast(0f)
+                val railTouchBottomDp = ((railTouchBoundsDp?.endInclusive ?: 0f) - railStripTopDp)
+                    .coerceAtLeast(railTouchTopDp)
                 Box(
-                    modifier = railStripModifier
-                        .systemGestureExclusion()
-                        .pointerInput(
-                            entries,
-                            ysPx,
-                            unit,
-                            metrics.mirrored,
-                            settings.waveAmplitudeDp,
-                            metrics.landscape,
-                            metrics.insets,
-                        ) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val previousIndex = selectedIndex.intValue
-                                // The landscape strip is offset down to the safe top; pointer
-                                // positions are local to the strip while rail glyphs/bubble are
-                                // drawn in full-window coordinates.
-                                val stripTopPx = if (metrics.landscape && landscapeGeometry != null) {
-                                    metrics.dp(landscapeGeometry.railStrip.top).value * density.density
-                                } else {
-                                    0f
-                                }
-                                // Clamp to the measured centres of the first (★) and last (○)
-                                // glyphs, using full-window coordinates for bubble, selection and
-                                // wave alike.
-                                fun clampedY(localY: Float): Float =
-                                    RailMath.clampToRail(localY + stripTopPx, ysPx)
-
-                                down.consume()
-                                val downVisualY = clampedY(down.position.y)
-                                isScrubbing.value = true
-                                railLit.value = true
-                                bubbleVisible.value = true
-                                fingerY.floatValue = downVisualY
-                                targetAmpDp.floatValue = amplitudeFor((down.position.x - railLocalX) / unit)
-
-                                pressJob.job?.cancel()
-                                pressJob.job = scope.launch {
-                                    grow.snapTo(0f)
-                                    retract.snapTo(0f)
-                                    bubbleAlpha.snapTo(0f)
-                                    bubbleScale.snapTo(Tuning.ScrubberInStartScale)
-                                    launch {
-                                        grow.animateTo(
-                                            targetValue = 1f,
-                                            animationSpec = tween(
-                                                durationMillis = Tuning.DurationWaveGrowMs,
-                                                easing = Tuning.WaveGrowEasing,
-                                            ),
-                                        )
-                                    }
-                                    launch {
-                                        bubbleAlpha.animateTo(
-                                            targetValue = 1f,
-                                            animationSpec = tween(
-                                                durationMillis = Tuning.DurationCircleInMs,
-                                                easing = Tuning.BubbleInEasing,
-                                            ),
-                                        )
-                                    }
-                                    launch {
-                                        bubbleScale.animateTo(
-                                            targetValue = 1f,
-                                            animationSpec = tween(
-                                                durationMillis = Tuning.DurationCircleInMs,
-                                                easing = Tuning.BubbleInEasing,
-                                            ),
-                                        )
-                                    }
-                                }
-
-                                selectRail(RailMath.nearestIndex(ysPx, downVisualY), haptic = true)
-
-                                var active = true
-                                try {
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull { it.id == down.id }
-                                        if (change == null) break
-                                        if (!change.pressed) {
-                                            change.consume()
-                                            active = false
-                                            endScrubVisuals()
-                                            break
+                    modifier = railStripModifier.systemGestureExclusion(),
+                ) {
+                    if (railTouchBoundsDp != null) {
+                        // Only the measured glyph span plus half a pitch at each end is a pointer
+                        // target; touches above/below fall through to other Home gestures.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = metrics.dp(railTouchTopDp))
+                                .height(metrics.dp(railTouchBottomDp - railTouchTopDp))
+                                .pointerInput(
+                                    entries,
+                                    ysPx,
+                                    unit,
+                                    metrics.mirrored,
+                                    settings.waveAmplitudeDp,
+                                    metrics.landscape,
+                                    metrics.insets,
+                                    railStripTopDp,
+                                    railTouchTopDp,
+                                    railTouchBottomDp,
+                                ) {
+                                    val pointerTopPx = (railStripTopDp + railTouchTopDp) * unit
+                                    val fallbackPitchPx = Tuning.RailPitchDp * unit
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val rawVisualY = down.position.y + pointerTopPx
+                                        if (!RailMath.isWithinTouchBounds(rawVisualY, ysPx, fallbackPitchPx)) {
+                                            return@awaitEachGesture
                                         }
-                                        if (change.positionChanged()) {
-                                            change.consume()
-                                            val visualY = clampedY(change.position.y)
-                                            fingerY.floatValue = visualY
-                                            targetAmpDp.floatValue =
-                                                amplitudeFor((change.position.x - railLocalX) / unit)
-                                            val nearest = RailMath.nearestIndex(ysPx, visualY)
-                                            if (nearest != selectedIndex.intValue) {
-                                                selectRail(nearest, haptic = true)
+                                        val previousIndex = selectedIndex.intValue
+                                        // Clamp to the measured centres of the first (★) and last
+                                        // (○) glyphs, using full-window coordinates for bubble,
+                                        // selection and wave alike.
+                                        fun clampedY(localY: Float): Float =
+                                            RailMath.clampToRail(localY + pointerTopPx, ysPx)
+
+                                        down.consume()
+                                        val downVisualY = clampedY(down.position.y)
+                                        isScrubbing.value = true
+                                        railLit.value = true
+                                        bubbleVisible.value = true
+                                        fingerY.floatValue = downVisualY
+                                        targetAmpDp.floatValue =
+                                            amplitudeFor((down.position.x - railLocalX) / unit)
+
+                                        pressJob.job?.cancel()
+                                        pressJob.job = scope.launch {
+                                            grow.snapTo(0f)
+                                            retract.snapTo(0f)
+                                            bubbleAlpha.snapTo(0f)
+                                            bubbleScale.snapTo(Tuning.ScrubberInStartScale)
+                                            launch {
+                                                grow.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(
+                                                        durationMillis = Tuning.DurationWaveGrowMs,
+                                                        easing = Tuning.WaveGrowEasing,
+                                                    ),
+                                                )
+                                            }
+                                            launch {
+                                                bubbleAlpha.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(
+                                                        durationMillis = Tuning.DurationCircleInMs,
+                                                        easing = Tuning.BubbleInEasing,
+                                                    ),
+                                                )
+                                            }
+                                            launch {
+                                                bubbleScale.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(
+                                                        durationMillis = Tuning.DurationCircleInMs,
+                                                        easing = Tuning.BubbleInEasing,
+                                                    ),
+                                                )
+                                            }
+                                        }
+
+                                        selectRail(RailMath.nearestIndex(ysPx, downVisualY), haptic = true)
+
+                                        var active = true
+                                        try {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull { it.id == down.id }
+                                                if (change == null) break
+                                                if (!change.pressed) {
+                                                    change.consume()
+                                                    active = false
+                                                    endScrubVisuals()
+                                                    break
+                                                }
+                                                if (change.positionChanged()) {
+                                                    change.consume()
+                                                    val visualY = clampedY(change.position.y)
+                                                    fingerY.floatValue = visualY
+                                                    targetAmpDp.floatValue =
+                                                        amplitudeFor((change.position.x - railLocalX) / unit)
+                                                    val nearest = RailMath.nearestIndex(ysPx, visualY)
+                                                    if (nearest != selectedIndex.intValue) {
+                                                        selectRail(nearest, haptic = true)
+                                                    }
+                                                }
+                                            }
+                                        } finally {
+                                            if (active) {
+                                                // Pointer cancelled or lost: stop visuals and restore the view
+                                                // that was on screen when this scrub started.
+                                                endScrubVisuals()
+                                                selectRail(previousIndex, haptic = false)
                                             }
                                         }
                                     }
-                                } finally {
-                                    if (active) {
-                                        // Pointer cancelled or lost: stop visuals and restore the view
-                                        // that was on screen when this scrub started.
-                                        endScrubVisuals()
-                                        selectRail(previousIndex, haptic = false)
-                                    }
-                                }
-                            }
-                        },
-                ) {
+                                },
+                        )
+                    }
                     // The drawn rail fits ~23 entries in < 450 dp, so individual click nodes would
                     // receive overlapping 48 dp minimum-touch accessibility bounds and point at
                     // the wrong glyph. Expose the rail as one adjustable target instead: focus it
                     // to hear the selected entry and its position, swipe up/down (setProgress) or
                     // use the custom actions to jump sections, without adding pointer input over
                     // the parent scrubber.
-                    val stripTopDp = if (metrics.landscape && landscapeGeometry != null) {
-                        landscapeGeometry.railStrip.top
-                    } else {
-                        0f
-                    }
                     val railCount = entries.size
                     val railIndex = selectedIndex.intValue.coerceIn(0, (railCount - 1).coerceAtLeast(0))
                     val railLast = (railCount - 1).coerceAtLeast(0)
                     val railLabel = railEntryLabel(entries.getOrNull(railIndex) ?: RailEntry.Star)
-                    val railTopDp = ((ysDp.firstOrNull() ?: 0f) - stripTopDp - Tuning.RailPitchDp)
+                    val railTopDp = ((ysDp.firstOrNull() ?: 0f) - railStripTopDp - Tuning.RailPitchDp)
                         .coerceAtLeast(0f)
-                    val railBottomDp = ((ysDp.lastOrNull() ?: (metrics.heightDp + stripTopDp)) - stripTopDp +
-                        Tuning.RailPitchDp)
+                    val railBottomDp = ((ysDp.lastOrNull() ?: (metrics.heightDp + railStripTopDp)) -
+                        railStripTopDp + Tuning.RailPitchDp)
                     val railHeightDp = (railBottomDp - railTopDp)
                         .coerceAtLeast(metrics.touchSizeDp(Tuning.MinTouchDp))
                     val railCustomActions = buildList {

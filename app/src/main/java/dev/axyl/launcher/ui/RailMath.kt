@@ -119,6 +119,28 @@ object RailMath {
         return y.coerceIn(ys.first(), ys.last())
     }
 
+    /**
+     * Vertical touchable range around the rail glyphs: the first-to-last glyph span plus at most
+     * half an entry pitch of padding at each end. Derived from the measured layout; a single
+     * entry falls back to [fallbackPitch].
+     */
+    fun touchBounds(
+        ys: FloatArray,
+        fallbackPitch: Float = Tuning.RailPitchDp,
+    ): ClosedFloatingPointRange<Float>? {
+        if (ys.isEmpty()) return null
+        val pitch = if (ys.size >= 2) (ys.last() - ys.first()) / (ys.size - 1) else fallbackPitch
+        val padding = pitch * 0.5f
+        return (ys.first() - padding)..(ys.last() + padding)
+    }
+
+    /** True when an initial touch-down Y lies within the rail's vertical touch bounds. */
+    fun isWithinTouchBounds(
+        y: Float,
+        ys: FloatArray,
+        fallbackPitch: Float = Tuning.RailPitchDp,
+    ): Boolean = touchBounds(ys, fallbackPitch)?.contains(y) == true
+
     fun nearestIndex(ys: FloatArray, y: Float): Int {
         if (ys.isEmpty()) return -1
         var best = 0

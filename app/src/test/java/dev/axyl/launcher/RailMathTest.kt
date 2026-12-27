@@ -117,6 +117,32 @@ class RailMathTest {
     }
 
     @Test
+    fun `touch bounds add half an entry pitch past first and last glyphs`() {
+        val ys = RailMath.railYs(23)
+        val pitch = ys[1] - ys[0]
+        val bounds = RailMath.touchBounds(ys)!!
+        assertEquals(ys.first() - pitch / 2f, bounds.start, 0.001f)
+        assertEquals(ys.last() + pitch / 2f, bounds.endInclusive, 0.001f)
+        assertTrue(RailMath.isWithinTouchBounds(ys.first(), ys))
+        assertTrue(RailMath.isWithinTouchBounds(ys[10], ys))
+        assertTrue(RailMath.isWithinTouchBounds(ys.last(), ys))
+        assertTrue(RailMath.isWithinTouchBounds(bounds.start, ys))
+        assertTrue(RailMath.isWithinTouchBounds(bounds.endInclusive, ys))
+        assertTrue(!RailMath.isWithinTouchBounds(bounds.start - 0.01f, ys))
+        assertTrue(!RailMath.isWithinTouchBounds(bounds.endInclusive + 0.01f, ys))
+    }
+
+    @Test
+    fun `touch bounds for single entry use fallback pitch and empty rail has none`() {
+        val single = RailMath.touchBounds(floatArrayOf(500f), fallbackPitch = 20f)!!
+        assertEquals(490f, single.start, 0.001f)
+        assertEquals(510f, single.endInclusive, 0.001f)
+        assertTrue(!RailMath.isWithinTouchBounds(489f, floatArrayOf(500f), fallbackPitch = 20f))
+        assertEquals(null, RailMath.touchBounds(FloatArray(0)))
+        assertTrue(!RailMath.isWithinTouchBounds(500f, FloatArray(0)))
+    }
+
+    @Test
     fun `amplitude follows finger left of rail and clamps`() {
         assertEquals(Tuning.WaveAmplitudeMinDp, RailMath.amplitudeForFinger(0f), 0.001f)
         assertEquals(Tuning.WaveAmplitudeMinDp, RailMath.amplitudeForFinger(20f), 0.001f)
