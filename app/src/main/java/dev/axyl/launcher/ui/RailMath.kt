@@ -113,6 +113,12 @@ object RailMath {
         return FloatArray(count) { first + it * pitch }
     }
 
+    /** Clamp a scrub Y to the centres of the first and last rail entries. */
+    fun clampToRail(y: Float, ys: FloatArray): Float {
+        if (ys.isEmpty()) return y
+        return y.coerceIn(ys.first(), ys.last())
+    }
+
     fun nearestIndex(ys: FloatArray, y: Float): Int {
         if (ys.isEmpty()) return -1
         var best = 0
@@ -125,6 +131,17 @@ object RailMath {
             }
         }
         return best
+    }
+
+    /**
+     * Travel direction between two rail positions: +1 moves down toward the Launcher (starts
+     * below and rises), -1 moves up toward the Star (starts above and drops), 0 is unchanged.
+     * Comparing rail indices keeps skipped letters in the same direction.
+     */
+    fun settleDirection(fromIndex: Int, toIndex: Int): Int = when {
+        toIndex > fromIndex -> 1
+        toIndex < fromIndex -> -1
+        else -> 0
     }
 
     /** Positive wave amplitude A in dp from the finger's horizontal offset from the rail centre. */

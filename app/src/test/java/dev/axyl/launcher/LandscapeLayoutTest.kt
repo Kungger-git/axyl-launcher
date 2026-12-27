@@ -324,17 +324,15 @@ class LandscapeLayoutTest {
     @Test
     fun `home surfaces sit in the secondary pane with 48dp targets`() {
         val g = geo()
-        val search = LandscapeLayout.homeSearchBounds(g)
-        assertEquals(Tuning.SearchCapsuleSizeDp, search.width, 0.001f)
-        assertEquals(Tuning.SearchCapsuleSizeDp, search.height, 0.001f)
-        assertTrue(search.left >= g.secondaryPane.left && search.right <= g.secondaryPane.right)
-        assertEquals(g.secondaryPane.left + Tuning.LandscapeSearchButtonMarginDp, search.left, 0.001f)
-
         val glance = LandscapeLayout.glanceBounds(g)
         assertTrue(glance.left >= g.secondaryPane.left)
         assertTrue(glance.right <= g.secondaryPane.right)
-        assertTrue(glance.left >= search.right + 8f - 0.001f)
         assertEquals(g.secondaryPane.right, glance.right, 0.001f)
+        assertEquals(
+            minOf(Tuning.GlanceColumnWidthDp, g.secondaryPane.width),
+            glance.width,
+            0.001f,
+        )
 
         val media = LandscapeLayout.mediaCardBounds(g)
         assertEquals(g.secondaryPane.left, media.left, 0.001f)
@@ -346,7 +344,7 @@ class LandscapeLayoutTest {
         assertEquals(48f, tab.width, 0.001f)
         assertEquals(48f, tab.height, 0.001f)
         assertTrue(tab.left >= g.secondaryPane.left && tab.right <= g.secondaryPane.right)
-        assertTrue(tab.top >= search.bottom)
+        assertTrue(tab.top >= g.secondaryPane.top)
         assertTrue(tab.bottom <= media.top + 0.001f)
     }
 
@@ -366,18 +364,17 @@ class LandscapeLayoutTest {
     }
 
     @Test
-    fun `narrow landscape keeps the circular search target clear of the glance`() {
+    fun `narrow landscape glance fits the available pane`() {
         val narrow = LandscapeLayout.geometry(480f, 320f)
-        val search = LandscapeLayout.homeSearchBounds(narrow)
         val glance = LandscapeLayout.glanceBounds(narrow)
-        assertEquals(Tuning.SearchCapsuleSizeDp, search.width, 0.001f)
-        assertEquals(Tuning.SearchCapsuleSizeDp, search.height, 0.001f)
-        assertTrue(search.width >= Tuning.LandscapeMinTouchDp)
-        assertTrue(search.height >= Tuning.LandscapeMinTouchDp)
-        assertTrue(glance.left >= search.right + 8f - 0.001f)
-        assertTrue(glance.width >= 80f)
+        assertTrue(glance.left >= narrow.secondaryPane.left)
         assertTrue(glance.right <= narrow.secondaryPane.right + 0.001f)
-        assertEquals(narrow.secondaryPane.left + Tuning.LandscapeSearchButtonMarginDp, search.left, 0.001f)
+        assertEquals(
+            minOf(Tuning.GlanceColumnWidthDp, narrow.secondaryPane.width),
+            glance.width,
+            0.001f,
+        )
+        assertTrue(glance.width >= 80f)
     }
 
     @Test
@@ -400,8 +397,6 @@ class LandscapeLayoutTest {
         assertTrue(second < LandscapeLayout.favoritesCellLeftDp(0, grid, g))
         assertTrue(second >= g.primaryPane.left - 0.01f)
 
-        val search = LandscapeLayout.homeSearchBounds(g)
-        assertEquals(g.secondaryPane.right - Tuning.LandscapeSearchButtonMarginDp, search.right, 0.001f)
         val glance = LandscapeLayout.glanceBounds(g)
         assertEquals(g.secondaryPane.left, glance.left, 0.001f)
         val clock = LandscapeLayout.clockBounds(g, showDate = true)

@@ -316,34 +316,9 @@ object LandscapeLayout {
     fun twoColumnEnabled(contentWidthDp: Float): Boolean =
         contentWidthDp >= Tuning.LandscapeSettingsTwoColumnMinWidthDp
 
-    /** Circular search target matches the 48dp minimum touch size in the secondary pane. */
-    fun searchButtonSizeDp(): Float = max(Tuning.SearchButtonSizeDp, Tuning.LandscapeMinTouchDp)
-
-    fun homeSearchBounds(geometry: LandscapeGeometry): BoundsDp {
-        val pane = geometry.secondaryPane
-        val size = searchButtonSizeDp()
-        val left = if (geometry.mirrored) {
-            pane.right - Tuning.LandscapeSearchButtonMarginDp - size
-        } else {
-            pane.left + Tuning.LandscapeSearchButtonMarginDp
-        }
-        return BoundsDp(
-            left = left,
-            top = pane.top + Tuning.LandscapeSearchButtonTopDp,
-            right = left + size,
-            bottom = pane.top + Tuning.LandscapeSearchButtonTopDp + size,
-        )
-    }
-
     fun glanceBounds(geometry: LandscapeGeometry): BoundsDp {
         val pane = geometry.secondaryPane
-        val search = homeSearchBounds(geometry)
-        val maxWidth = (if (geometry.mirrored) {
-            search.left - pane.left
-        } else {
-            pane.right - search.right
-        } - 8f).coerceAtLeast(80f)
-        val width = min(Tuning.GlanceColumnWidthDp, maxWidth)
+        val width = min(Tuning.GlanceColumnWidthDp, pane.width)
         val left = if (geometry.mirrored) pane.left else pane.right - width
         return BoundsDp(
             left = left,
@@ -366,11 +341,11 @@ object LandscapeLayout {
 
     fun widgetsTabBounds(geometry: LandscapeGeometry): BoundsDp {
         val pane = geometry.secondaryPane
-        val range = searchButtonSizeDp()
+        val range = Tuning.LandscapeMinTouchDp
         val left = if (geometry.mirrored) {
-            pane.right - Tuning.LandscapeSearchButtonMarginDp - range
+            pane.right - Tuning.LandscapePanePaddingDp - range
         } else {
-            pane.left + Tuning.LandscapeSearchButtonMarginDp
+            pane.left + Tuning.LandscapePanePaddingDp
         }
         val top = min(pane.top + 120f, pane.bottom - range - 12f).coerceAtLeast(pane.top)
         return BoundsDp(left, top, left + range, top + range)

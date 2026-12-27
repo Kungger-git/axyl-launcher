@@ -119,8 +119,6 @@ object Tuning {
     const val LandscapeClockPressHeightDp = 60f
     const val LandscapeDatePressTopDp = 62f
     const val LandscapeDatePressHeightDp = 26f
-    const val LandscapeSearchButtonTopDp = 8f
-    const val LandscapeSearchButtonMarginDp = 20f
     // 2 dp below the landscape date press target (top 62 + 48 dp minimum = 110 dp).
     const val LandscapeFavoritesTopDp = 112f
     const val LandscapeFavoritesColumnGapDp = 12f
@@ -406,13 +404,15 @@ object Tuning {
 
     // ---------------------------------------------------------------- motion
     // Grow: 0 -> A in 180 ms ease-out. Release: hold 100 ms, then flatten in 120 ms.
-    // Return to home: list fades out while clock + favourites fade in and rise 30 dp in 220 ms.
+    // Directional settle: the old section is removed at once, then the incoming section fades
+    // 40% -> 100% and travels 10 dp to rest over 100 ms with a decelerating curve.
     const val DurationCircleInMs = 100
     const val DurationWaveGrowMs = 180
     const val DurationWaveHoldMs = 100
     const val DurationWaveFlattenMs = 120
-    const val DurationReturnMs = 220
-    const val DurationReturnRiseDp = 30f
+    const val DurationSectionSettleMs = 100
+    const val SectionSettleOffsetDp = 10f
+    const val SectionSettleStartAlpha = 0.4f
     const val DurationSheetOpenMs = 380
     const val DurationSheetCloseMs = 220
     const val DurationSheetSettleMs = 220
@@ -426,7 +426,8 @@ object Tuning {
     val WaveGrowEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val BubbleInEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val WaveFlattenEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-    val ReturnEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    // Decelerate: fast start, gentle rest at the final section position.
+    val SectionSettleEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
     // Strong deceleration with no overshoot; close and settle decelerate into place.
     val SheetOpenEasing = CubicBezierEasing(0.12f, 1f, 0.24f, 1f)
     val SheetCloseEasing = CubicBezierEasing(0.25f, 0.85f, 0.25f, 1f)
@@ -726,21 +727,9 @@ object Tuning {
     val WidgetActionBackground = EmberPalette.Fg.copy(alpha = 0.12f)
 
     // ---------------------------------------------------------------- universal search (tier A1)
-    const val SearchButtonTopDp = 142f
-    const val SearchButtonSizeDp = 44f
-    const val SearchCapsuleSizeDp = 48f
-    const val SearchCapsuleHorizontalPaddingDp = 12f
-    const val SearchButtonGlyphDp = 20f
-    const val SearchCapsuleGlyphDp = 17f
-    const val SearchButtonAlpha = 0.72f
     const val SearchButtonMarginDp = 36f
-    const val SearchCapsuleStrokeDp = 1.1f
     // Preserve the portrait clock column's clearance from the former 112dp search capsule.
     const val ClockSearchClearanceWidthDp = 112f
-    const val SearchCapsuleTintAlpha = 0.14f
-    val SearchButtonBackground = EmberPalette.Bg.copy(alpha = 0.20f)
-    val SearchCapsuleBackground = EmberPalette.Bg.copy(alpha = SearchCapsuleTintAlpha)
-    val SearchCapsuleStroke = EmberPalette.Fg.copy(alpha = 0.22f)
     const val SearchPanelTopDp = 58f
     const val SearchPanelSideMarginDp = 20f
     const val SearchPanelCornerDp = 26f

@@ -123,9 +123,9 @@ private object NoHaptics : HapticFeedback {
  *
  * Step 2: the rail sits along the trailing edge (leading in left-handed mode). Dragging it bends
  * the glyphs along a Gaussian bell centred on the finger, shows the accent scrubber bubble,
- * swaps the clock/favourites for the selected letter's list (or the launcher section) instantly,
- * and leaves that list on screen after release. Back, the Home button, or dragging back to the
- * star returns to favourites with a 220 ms fade/rise.
+ * swaps the clock/favourites for the selected letter's list (or the launcher section) at once
+ * and directionally settles the new content in. Back, the Home button, or dragging back to the
+ * star returns to favourites with the same settle.
  *
  * Step 4: live customization settings drive font, icon/row/label sizing, accent, wave shape,
  * haptics, mirroring and hidden/renamed apps. Long-press opens the app menu; the sheet hosts
@@ -240,7 +240,6 @@ fun HomeScreen(
         } else {
             stripWidthPx - Tuning.RailCenterFromEndDp * unit
         }
-        val bubbleRadiusPx = Tuning.ScrubberDiameterDp * 0.5f * unit
         val view = LocalView.current
         val scope = rememberCoroutineScope()
         val currentHaptics = LocalHapticFeedback.current
@@ -261,16 +260,13 @@ fun HomeScreen(
             }
         }
         val ysPx = remember(ysDp, unit) { FloatArray(ysDp.size) { ysDp[it] * unit } }
-        val risePx = Tuning.DurationReturnRiseDp * unit
 
         // Navigation/content state: 0 is Home, > 0 is a section (letter, # or launcher).
         val selectedIndex = remember { mutableIntStateOf(0) }
         val selectedEntry = remember { mutableStateOf<RailEntry?>(RailEntry.Star) }
         val homeShown = remember { mutableStateOf(true) }
-        val activeSectionIndex = remember { mutableIntStateOf(-1) }
         val isScrubbing = remember { mutableStateOf(false) }
-        val returnProgress = remember { Animatable(1f) }
-        val returnJob = remember { JobSlot() }
+        val settleDirection = remember { mutableIntStateOf(1) }
         val pressJob = remember { JobSlot() }
 
         // Settings sheet, widgets panel and app context menu state.
@@ -486,59 +482,23 @@ fun HomeScreen(
             }
         }
 
-        /** Returns to clock + favourites; the outgoing section fades out as Home fades in/rises. */
-        fun showHome(animated: Boolean, haptic: Boolean, oldSelected: Int) {
-            val wasHome = homeShown.value && selectedIndex.intValue == 0 && activeSectionIndex.intValue <= 0
-            if (haptic && oldSelected != 0) tick()
-            selectedIndex.intValue = 0
-            selectedEntry.value = RailEntry.Star
-            if (wasHome) return
-            homeShown.value = true
-            val outgoing = activeSectionIndex.intValue
-            if (outgoing <= 0) {
-                activeSectionIndex.intValue = -1
-                return
-            }
-            returnJob.job?.cancel()
-            if (!animated) {
-                scope.launch {
-                    returnProgress.snapTo(1f)
-                    activeSectionIndex.intValue = -1
-                }
-            } else {
-                returnJob.job = scope.launch {
-                    returnProgress.snapTo(0f)
-                    returnProgress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = Tuning.DurationReturnMs,
-                            easing = Tuning.ReturnEasing,
-                        ),
-                    )
-                    if (homeShown.value && selectedIndex.intValue == 0) {
-                        activeSectionIndex.intValue = -1
-                    }
-                }
-            }
-        }
-
-        /** Instant content selection while scrubbing (or on Back/Home); only return animates. */
+        /**
+         * Selects a rail section without delaying the gesture. A changed section removes the old
+         * content immediately; its replacement starts a fresh settle in the rail travel direction.
+         */
         fun selectRail(index: Int, haptic: Boolean = true) {
             if (entries.isEmpty()) return
             val bounded = index.coerceIn(0, entries.lastIndex)
             val old = selectedIndex.intValue
-            if (bounded == 0) {
-                if (old != 0 || !homeShown.value) {
-                    showHome(animated = true, haptic = haptic, oldSelected = old)
-                }
-                return
+            val targetHome = bounded == 0
+            if (bounded == old && homeShown.value == targetHome) return
+            if (haptic && bounded != old) tick()
+            if (bounded != old) {
+                settleDirection.intValue = RailMath.settleDirection(old, bounded)
             }
-            if (old != bounded && haptic) tick()
-            returnJob.job?.cancel()
-            homeShown.value = false
+            homeShown.value = targetHome
             selectedIndex.intValue = bounded
             selectedEntry.value = entries.getOrNull(bounded)
-            activeSectionIndex.intValue = bounded
         }
 
         /** Stops the bubble at once, holds the wave for 100 ms, then flattens it over 120 ms. */
@@ -657,68 +617,32 @@ fun HomeScreen(
                     .pressDepth(pressController.depthProgress, reducedMotion),
             ) {
                 val home = homeShown.value
-                val activeIndex = activeSectionIndex.intValue
-                val activeSection = if (activeIndex in 1..entries.lastIndex) sectionsByRailIndex[activeIndex] else null
-
-                // Outgoing list fading out underneath the returning Home.
-                if (home && activeSection != null) {
-                    key("outgoing", activeSection.railIndex) {
-                        GroupSection(
-                            section = activeSection,
-                            metrics = metrics,
-                            iconVersion = iconVersion,
-                            iconFor = iconFor,
-                            recentApps = recentApps,
-                            scrollEnabled = false,
-                            pressController = pressController,
-                            onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
-                            onHomeSettings = openSheetFromLauncher,
-                            onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
-                            iconsMasked = iconsMasked,
-                            notificationCounts = notificationCounts,
-                            accent = accent,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = 1f - returnProgress.value },
-                        )
-                    }
+                val contentIndex = selectedIndex.intValue
+                val activeSection = if (contentIndex in 1..entries.lastIndex) {
+                    sectionsByRailIndex[contentIndex]
+                } else {
+                    null
                 }
 
-                // The held / released section list (letters, # or launcher).
-                if (!home && activeSection != null) {
-                    key("active", activeSection.railIndex) {
-                        GroupSection(
-                            section = activeSection,
-                            metrics = metrics,
-                            iconVersion = iconVersion,
-                            iconFor = iconFor,
-                            recentApps = recentApps,
-                            scrollEnabled = !isScrubbing.value,
-                            pressController = pressController,
-                            onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
-                            onHomeSettings = openSheetFromLauncher,
-                            onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
-                            iconsMasked = iconsMasked,
-                            notificationCounts = notificationCounts,
-                            accent = accent,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-
-                // Clock + favourites: fades in and rises 30 dp on return.
-                if (home) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val p = returnProgress.value
-                                // Clock picker previews sit over the real wallpaper; hide Home's
-                                // foreground so icons never show through the live previews.
-                                alpha = p * if (clockPickerOpen) 0f else 1f
-                                translationY = (1f - p) * risePx
-                            },
+                // One section at a time: a change removes the old content immediately and
+                // settles the new list or Home along the direction of rail travel.
+                key(contentIndex) {
+                    SectionSettle(
+                        direction = settleDirection.intValue,
+                        offsetPx = Tuning.SectionSettleOffsetDp * unit,
+                        reducedMotion = reducedMotion,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
+                        if (home) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        // Clock picker previews sit over the real wallpaper; hide
+                                        // Home's foreground so icons never show through previews.
+                                        alpha = if (clockPickerOpen) 0f else 1f
+                                    },
+                            ) {
                         // Empty-background gestures: vertical swipe-down opens search, double-tap
                         // locks when Device Admin is enabled. Interactive children above swallow
                         // or observe touches first, so these never fire from clock/glance/favorites/
@@ -803,38 +727,6 @@ fun HomeScreen(
                             columnMaxWidthDp = portraitClockColumnCap,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // Compact search + live system capsule; the whole pill is one Search target.
-                        val searchCapsuleBounds = landscapeGeometry?.let { geometry ->
-                            LandscapeLayout.homeSearchBounds(geometry)
-                        }
-                        val searchCapsuleModifier = if (searchCapsuleBounds != null) {
-                            Modifier
-                                .offset(
-                                    x = metrics.dp(searchCapsuleBounds.left),
-                                    y = metrics.dp(searchCapsuleBounds.top),
-                                )
-                                .size(
-                                    width = metrics.dp(searchCapsuleBounds.width),
-                                    height = metrics.dp(searchCapsuleBounds.height),
-                                )
-                        } else {
-                            Modifier
-                                .align(if (metrics.mirrored) Alignment.TopStart else Alignment.TopEnd)
-                                .padding(
-                                    top = metrics.dp(Tuning.SearchButtonTopDp),
-                                    start = if (metrics.mirrored) metrics.dp(Tuning.SearchButtonMarginDp) else 0.dp,
-                                    end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.SearchButtonMarginDp),
-                                )
-                                .size(
-                                    metrics.dp(metrics.touchSizeDp(Tuning.SearchCapsuleSizeDp)),
-                                )
-                        }
-                        SystemSearchCapsule(
-                            metrics = metrics,
-                            onClick = { openSearch("") },
-                            modifier = searchCapsuleModifier
-                                .graphicsLayer { alpha = if (clockPickerOpen) 0f else 1f },
-                        )
                         FavoritesList(
                             items = homeItems,
                             iconVersion = iconVersion,
@@ -906,6 +798,25 @@ fun HomeScreen(
                                 },
                             )
                         }
+                            }
+                        } else if (activeSection != null) {
+                            GroupSection(
+                                section = activeSection,
+                                metrics = metrics,
+                                iconVersion = iconVersion,
+                                iconFor = iconFor,
+                                recentApps = recentApps,
+                                scrollEnabled = !isScrubbing.value,
+                                pressController = pressController,
+                                onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
+                                onHomeSettings = openSheetFromLauncher,
+                                onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
+                                iconsMasked = iconsMasked,
+                                notificationCounts = notificationCounts,
+                                accent = accent,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
 
@@ -962,14 +873,14 @@ fun HomeScreen(
                                 } else {
                                     0f
                                 }
-                                val minY = bubbleRadiusPx
-                                val maxY = (screenHeightPx - bubbleRadiusPx).coerceAtLeast(minY)
-                                fun visualY(localY: Float): Float = (localY + stripTopPx).coerceIn(minY, maxY)
-                                fun selectY(localY: Float): Float =
-                                    if (metrics.landscape) localY + stripTopPx else visualY(localY)
+                                // Clamp to the measured centres of the first (★) and last (○)
+                                // glyphs, using full-window coordinates for bubble, selection and
+                                // wave alike.
+                                fun clampedY(localY: Float): Float =
+                                    RailMath.clampToRail(localY + stripTopPx, ysPx)
 
                                 down.consume()
-                                val downVisualY = visualY(down.position.y)
+                                val downVisualY = clampedY(down.position.y)
                                 isScrubbing.value = true
                                 railLit.value = true
                                 bubbleVisible.value = true
@@ -1011,7 +922,7 @@ fun HomeScreen(
                                     }
                                 }
 
-                                selectRail(RailMath.nearestIndex(ysPx, selectY(down.position.y)), haptic = true)
+                                selectRail(RailMath.nearestIndex(ysPx, downVisualY), haptic = true)
 
                                 var active = true
                                 try {
@@ -1027,13 +938,11 @@ fun HomeScreen(
                                         }
                                         if (change.positionChanged()) {
                                             change.consume()
-                                            fingerY.floatValue = visualY(change.position.y)
+                                            val visualY = clampedY(change.position.y)
+                                            fingerY.floatValue = visualY
                                             targetAmpDp.floatValue =
                                                 amplitudeFor((change.position.x - railLocalX) / unit)
-                                            val nearest = RailMath.nearestIndex(
-                                                ysPx,
-                                                selectY(change.position.y),
-                                            )
+                                            val nearest = RailMath.nearestIndex(ysPx, visualY)
                                             if (nearest != selectedIndex.intValue) {
                                                 selectRail(nearest, haptic = true)
                                             }
@@ -1385,5 +1294,40 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+/** Fades 40% -> 100% and translates the incoming section to rest without relayout. */
+@Composable
+private fun SectionSettle(
+    direction: Int,
+    offsetPx: Float,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            progress.snapTo(1f)
+        } else if (progress.value < 1f) {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = Tuning.DurationSectionSettleMs,
+                    easing = Tuning.SectionSettleEasing,
+                ),
+            )
+        }
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            val p = if (reducedMotion) 1f else progress.value
+            alpha = Tuning.SectionSettleStartAlpha +
+                (1f - Tuning.SectionSettleStartAlpha) * p
+            translationY = direction * offsetPx * (1f - p)
+        },
+    ) {
+        content()
     }
 }

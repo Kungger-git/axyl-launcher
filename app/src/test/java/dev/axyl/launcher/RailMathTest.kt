@@ -95,6 +95,28 @@ class RailMathTest {
     }
 
     @Test
+    fun `settle direction follows rail positions across skipped letters`() {
+        assertEquals(1, RailMath.settleDirection(0, 1))
+        assertEquals(1, RailMath.settleDirection(1, 5))
+        assertEquals(1, RailMath.settleDirection(5, 6))
+        assertEquals(-1, RailMath.settleDirection(6, 5))
+        assertEquals(-1, RailMath.settleDirection(5, 1))
+        assertEquals(-1, RailMath.settleDirection(1, 0))
+        assertEquals(0, RailMath.settleDirection(3, 3))
+    }
+
+    @Test
+    fun `scrub y clamps to first and last glyph centres`() {
+        val ys = RailMath.railYs(23)
+        assertEquals(ys.first(), RailMath.clampToRail(-100f, ys), 0.001f)
+        assertEquals(ys.first(), RailMath.clampToRail(ys.first() - 0.1f, ys), 0.001f)
+        assertEquals(ys[5], RailMath.clampToRail(ys[5], ys), 0.001f)
+        assertEquals(ys.last(), RailMath.clampToRail(ys.last() + 0.1f, ys), 0.001f)
+        assertEquals(ys.last(), RailMath.clampToRail(2000f, ys), 0.001f)
+        assertEquals(42f, RailMath.clampToRail(42f, FloatArray(0)), 0.001f)
+    }
+
+    @Test
     fun `amplitude follows finger left of rail and clamps`() {
         assertEquals(Tuning.WaveAmplitudeMinDp, RailMath.amplitudeForFinger(0f), 0.001f)
         assertEquals(Tuning.WaveAmplitudeMinDp, RailMath.amplitudeForFinger(20f), 0.001f)
