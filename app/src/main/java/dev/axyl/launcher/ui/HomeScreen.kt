@@ -1,16 +1,15 @@
 package dev.axyl.launcher.ui
 
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,6 +54,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -72,7 +71,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
-import dev.axyl.launcher.ClockText
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.AppIndex
@@ -81,6 +79,20 @@ import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.media.MediaUiState
+import dev.axyl.launcher.system.rememberSystemStatus
+import dev.axyl.launcher.ui.clock.clockContentColumnWidthDp
+import dev.axyl.launcher.ui.clock.clockSlot
+import dev.axyl.launcher.ui.press.LocalReducedMotion
+import dev.axyl.launcher.ui.press.PressAction
+import dev.axyl.launcher.ui.press.PressActionIds
+import dev.axyl.launcher.ui.press.PressActionSheetHost
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressDepthEffects
+import dev.axyl.launcher.ui.press.PressGlyph
+import dev.axyl.launcher.ui.press.PressSheetController
+import dev.axyl.launcher.ui.press.PressSheetSession
+import dev.axyl.launcher.ui.press.pressDepth
+import dev.axyl.launcher.ui.press.rememberReducedMotion
 import dev.axyl.launcher.weather.WeatherUiState
 import dev.axyl.launcher.widgets.PinnedWidgetInfo
 import dev.axyl.launcher.widgets.WidgetHostManager
@@ -120,7 +132,6 @@ fun HomeScreen(
     hiddenAppList: List<AppEntry>,
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
-    clock: ClockText,
     resetSignal: Int,
     settings: LauncherSettings,
     iconPacks: List<IconPackInfo>,
@@ -131,8 +142,6 @@ fun HomeScreen(
     pinnedWidgets: List<PinnedWidgetInfo>,
     widgetHost: WidgetHostManager,
     widgetProviders: List<WidgetProviderOption>,
-    nowMillis: Long,
-    system24Hour: Boolean,
     calendarAccessGranted: Boolean,
     weatherLocationGranted: Boolean,
     mediaAccessGranted: Boolean,
@@ -187,6 +196,29 @@ fun HomeScreen(
         }
         val landscapeGeometry = if (metrics.landscape) metrics.landscapeGeometry else null
         val accent = Color(settings.accentColorArgb)
+        val systemStatus by rememberSystemStatus()
+        val glanceVisible = settings.weatherEnabled ||
+            (settings.batteryPercentageEnabled && batteryPercent != null) ||
+            (settings.calendarShowEvents && calendarEvents.isNotEmpty())
+        val clockViewport = remember(metrics) { clockSlot(metrics).viewport }
+        val portraitClockColumnCap = if (!metrics.landscape && glanceVisible) {
+            Tuning.ClockColumnCapWithGlanceDp
+        } else {
+            null
+        }
+        val portraitClockColumnWidth = remember(clockViewport, portraitClockColumnCap) {
+            clockContentColumnWidthDp(clockViewport, portraitClockColumnCap)
+        }
+        val portraitGlanceColumnWidth = remember(clockViewport, portraitClockColumnWidth) {
+            if (metrics.landscape) {
+                Tuning.GlanceColumnWidthDp
+            } else {
+                HomeCompanionLayout.glanceColumnWidthDp(
+                    windowWidthDp = clockViewport.windowWidthDp,
+                    clockColumnWidthDp = portraitClockColumnWidth,
+                )
+            }
+        }
         val unit = density.density * metrics.scale // pixels per design dp
         val screenHeightPx = constraints.maxHeight.toFloat()
         val stripWidthDp = if (metrics.landscape) {
@@ -222,11 +254,6 @@ fun HomeScreen(
         }
         val ysPx = remember(ysDp, unit) { FloatArray(ysDp.size) { ysDp[it] * unit } }
         val risePx = Tuning.DurationReturnRiseDp * unit
-        val clockPressX = if (metrics.mirrored) {
-            maxWidth - metrics.dp(Tuning.ClockLongPressLeftDp + Tuning.ClockLongPressWidthDp)
-        } else {
-            metrics.dp(Tuning.ClockLongPressLeftDp)
-        }
 
         // Navigation/content state: 0 is Home, > 0 is a section (letter, # or launcher).
         val selectedIndex = remember { mutableIntStateOf(0) }
@@ -239,18 +266,80 @@ fun HomeScreen(
         val pressJob = remember { JobSlot() }
 
         // Settings sheet, widgets panel and app context menu state.
+        val pressController = remember { PressSheetController() }
+        val reducedMotion = rememberReducedMotion()
+        val context = LocalContext.current
         var sheetOpen by remember { mutableStateOf(false) }
         var widgetsOpen by remember { mutableStateOf(false) }
         var sheetStartPage by remember { mutableStateOf(SheetPage.Main) }
         var menuApp by remember { mutableStateOf<AppEntry?>(null) }
+        var menuStartRenaming by remember { mutableStateOf(false) }
         var searchOpen by remember { mutableStateOf(false) }
         var searchSession by remember { mutableIntStateOf(0) }
         var searchQuery by remember { mutableStateOf("") }
         var todayOpen by remember { mutableStateOf(false) }
-        val clockInteraction = remember { MutableInteractionSource() }
+        var clockPickerOpen by remember { mutableStateOf(false) }
         val iconsMasked = settings.iconShape != IconShape.System
 
+        fun launchFromRow(entry: AppEntry, anchor: PressAnchor) {
+            val withBounds = actions.onLaunchWithBounds
+            if (withBounds != null) withBounds(entry, anchor) else actions.onLaunch(entry)
+        }
+
+        fun openRenameMenu(app: AppEntry) {
+            menuStartRenaming = true
+            menuApp = app
+        }
+
+        fun openPressSheetFor(app: AppEntry, anchor: PressAnchor) {
+            pressController.openSheet(
+                PressSheetSession(
+                    title = app.label,
+                    icon = iconFor(app.key),
+                    initial = PressSheetSession.initialOf(app.label),
+                    primaryActions = listOf(
+                        PressAction(PressActionIds.EditFavorites, "Edit Favorites", PressGlyph.Star),
+                        PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
+                        PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
+                        PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                    ),
+                    moreActions = listOf(
+                        PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil),
+                        PressAction(PressActionIds.AppInfo, "App Info", PressGlyph.Info),
+                        PressAction(PressActionIds.Hide, "Hide", PressGlyph.EyeOff),
+                    ),
+                    secondaryActions = listOf(
+                        PressAction(PressActionIds.HomeSettings, "Home Screen Settings", PressGlyph.Gear),
+                    ),
+                    onAction = { id ->
+                        when (id) {
+                            PressActionIds.EditFavorites -> {
+                                sheetStartPage = SheetPage.EditFavorites
+                                sheetOpen = true
+                            }
+                            PressActionIds.HomeSettings -> {
+                                sheetStartPage = SheetPage.HomeSettings
+                                sheetOpen = true
+                            }
+                            PressActionIds.AddToFolder -> Toast.makeText(
+                                context,
+                                "Folders aren't available in Axyl yet",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            PressActionIds.Uninstall -> actions.onUninstall(app)
+                            PressActionIds.Rename -> openRenameMenu(app)
+                            PressActionIds.AppInfo -> actions.onAppInfo(app)
+                            PressActionIds.Hide -> actions.onHideApp(app)
+                        }
+                    },
+                    onRename = { openRenameMenu(app) },
+                    onInfo = { actions.onAppInfo(app) },
+                ),
+            )
+        }
+
         fun openSearch(initial: String) {
+            if (pressController.open || pressController.session != null) pressController.dismiss()
             sheetOpen = false
             widgetsOpen = false
             menuApp = null
@@ -262,6 +351,7 @@ fun HomeScreen(
 
         fun openToday() {
             if (searchOpen) return
+            if (pressController.open) pressController.dismiss()
             sheetOpen = false
             widgetsOpen = false
             menuApp = null
@@ -375,6 +465,7 @@ fun HomeScreen(
         // Home button while Axyl is already the default launcher.
         LaunchedEffect(resetSignal) {
             if (resetSignal > 0) {
+                pressController.dismiss()
                 if (sheetOpen) sheetOpen = false
                 widgetsOpen = false
                 menuApp = null
@@ -401,18 +492,24 @@ fun HomeScreen(
 
         BackHandler(
             enabled = !homeShown.value && !sheetOpen && !widgetsOpen && menuApp == null &&
-                !searchOpen && !todayOpen,
+                !searchOpen && !todayOpen && !pressController.open,
         ) {
             selectRail(0, haptic = false)
         }
 
         // Sheet close request; an open detail page is popped by WidgetSheet's own handler first.
-        BackHandler(enabled = sheetOpen && menuApp == null && !searchOpen && !todayOpen) {
+        BackHandler(
+            enabled = sheetOpen && menuApp == null && !searchOpen && !todayOpen &&
+                !pressController.open,
+        ) {
             sheetOpen = false
         }
 
         // Widgets panel sits above Home and closes on Back before Home navigation changes.
-        BackHandler(enabled = widgetsOpen && !sheetOpen && menuApp == null && !searchOpen && !todayOpen) {
+        BackHandler(
+            enabled = widgetsOpen && !sheetOpen && menuApp == null && !searchOpen && !todayOpen &&
+                !pressController.open,
+        ) {
             widgetsOpen = false
         }
 
@@ -421,15 +518,10 @@ fun HomeScreen(
             todayOpen = false
             sheetOpen = true
         }
-        val openMainSheet = {
-            sheetStartPage = SheetPage.Main
-            todayOpen = false
-            searchOpen = false
-            sheetOpen = true
-        }
 
         val canTypeToSearch = homeShown.value && selectedIndex.intValue == 0 &&
-            !sheetOpen && !widgetsOpen && menuApp == null && !searchOpen && !todayOpen
+            !sheetOpen && !widgetsOpen && menuApp == null && !searchOpen && !todayOpen &&
+            !pressController.open && pressController.session == null
         LaunchedEffect(canTypeToSearch) {
             onKeyEntryEligible(canTypeToSearch)
         }
@@ -444,8 +536,15 @@ fun HomeScreen(
             }
         }
 
-        CompositionLocalProvider(LocalHapticFeedback provides effectiveHaptics) {
-            Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalHapticFeedback provides effectiveHaptics,
+            LocalReducedMotion provides reducedMotion,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pressDepth(pressController.depthProgress, reducedMotion),
+            ) {
                 val home = homeShown.value
                 val activeIndex = activeSectionIndex.intValue
                 val activeSection = if (activeIndex in 1..entries.lastIndex) sectionsByRailIndex[activeIndex] else null
@@ -460,9 +559,10 @@ fun HomeScreen(
                             iconFor = iconFor,
                             recentApps = recentApps,
                             scrollEnabled = false,
-                            onLaunch = actions.onLaunch,
+                            pressController = pressController,
+                            onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
                             onHomeSettings = openSheetFromLauncher,
-                            onAppLongPress = { menuApp = it },
+                            onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
                             iconsMasked = iconsMasked,
                             notificationCounts = notificationCounts,
                             accent = accent,
@@ -483,9 +583,10 @@ fun HomeScreen(
                             iconFor = iconFor,
                             recentApps = recentApps,
                             scrollEnabled = !isScrubbing.value,
-                            onLaunch = actions.onLaunch,
+                            pressController = pressController,
+                            onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
                             onHomeSettings = openSheetFromLauncher,
-                            onAppLongPress = { menuApp = it },
+                            onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
                             iconsMasked = iconsMasked,
                             notificationCounts = notificationCounts,
                             accent = accent,
@@ -501,7 +602,9 @@ fun HomeScreen(
                             .fillMaxSize()
                             .graphicsLayer {
                                 val p = returnProgress.value
-                                alpha = p
+                                // Clock picker previews sit over the real wallpaper; hide Home's
+                                // foreground so icons never show through the live previews.
+                                alpha = p * if (clockPickerOpen) 0f else 1f
                                 translationY = (1f - p) * risePx
                             },
                     ) {
@@ -573,129 +676,72 @@ fun HomeScreen(
                                     }
                                 },
                         )
-                        ClockWidget(
-                            clock = clock,
+                        ClockHost(
                             metrics = metrics,
-                            clockStyle = settings.clockStyle,
-                            showDate = settings.calendarShowDate,
+                            accent = accent,
+                            hapticsEnabled = settings.hapticsEnabled,
+                            hidden = clockPickerOpen,
+                            onOpenAlarms = { actions.onOpenAlarms() },
+                            onOpenToday = { openToday() },
+                            onOpenClockPicker = { clockPickerOpen = true },
+                            weatherState = weatherState,
+                            batteryPercent = batteryPercent,
+                            nextAlarmMillis = nextAlarmMillis,
+                            weatherUnit = settings.weatherUnit,
+                            systemStatus = systemStatus,
+                            columnMaxWidthDp = portraitClockColumnCap,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // Clock tap opens alarms, date tap opens Today; long-press either still
-                        // opens the Widget sheet (clock/date settings).
-                        val clockTapHeightDp = metrics.portraitClockPressHeightDp(settings.calendarShowDate)
-                        val clockPressModifier = landscapeGeometry?.let { geometry ->
-                            val b = LandscapeLayout.clockBounds(geometry, settings.calendarShowDate)
+                        // Compact search + live system capsule; the whole pill is one Search target.
+                        val searchCapsuleBounds = landscapeGeometry?.let { geometry ->
+                            LandscapeLayout.homeSearchBounds(geometry)
+                        }
+                        val searchCapsuleModifier = if (searchCapsuleBounds != null) {
                             Modifier
-                                .offset(x = metrics.dp(b.left), y = metrics.dp(b.top))
-                                .size(width = metrics.dp(b.width), height = metrics.dp(b.height))
-                        } ?: Modifier
-                            .offset(
-                                x = clockPressX,
-                                y = metrics.dp(Tuning.ClockLongPressTopDp),
-                            )
-                            .size(
-                                width = metrics.dp(Tuning.ClockLongPressWidthDp),
-                                height = metrics.dp(clockTapHeightDp),
-                            )
-                        Box(
-                            modifier = clockPressModifier
-                                .semantics { contentDescription = "Open alarms" }
-                                .combinedClickable(
-                                    interactionSource = clockInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = "Open alarms",
-                                    onClick = { actions.onOpenAlarms() },
-                                    onLongClick = {
-                                        if (settings.hapticsEnabled) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        }
-                                        openMainSheet()
-                                    },
-                                ),
-                        )
-                        if (settings.calendarShowDate) {
-                            val dateInteraction = remember { MutableInteractionSource() }
-                            val datePressTopDp = Tuning.ClockLongPressTopDp + clockTapHeightDp
-                            val datePressHeightDp = metrics.portraitDatePressHeightDp()
-                            val datePressModifier = landscapeGeometry?.let { geometry ->
-                                val b = LandscapeLayout.datePressBounds(geometry)
-                                Modifier
-                                    .offset(x = metrics.dp(b.left), y = metrics.dp(b.top))
-                                    .size(width = metrics.dp(b.width), height = metrics.dp(b.height))
-                            } ?: Modifier
                                 .offset(
-                                    x = clockPressX,
-                                    y = metrics.dp(datePressTopDp),
+                                    x = metrics.dp(searchCapsuleBounds.left),
+                                    y = metrics.dp(searchCapsuleBounds.top),
                                 )
                                 .size(
-                                    width = metrics.dp(Tuning.ClockLongPressWidthDp),
-                                    height = metrics.dp(datePressHeightDp),
+                                    width = metrics.dp(searchCapsuleBounds.width),
+                                    height = metrics.dp(searchCapsuleBounds.height),
                                 )
-                            Box(
-                                modifier = datePressModifier
-                                    .semantics { contentDescription = "Open Today" }
-                                    .combinedClickable(
-                                        interactionSource = dateInteraction,
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClickLabel = "Open Today",
-                                        onClick = { openToday() },
-                                        onLongClick = {
-                                            if (settings.hapticsEnabled) {
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                            }
-                                            openMainSheet()
-                                        },
-                                    ),
-                            )
-                        }
-                        // Subtle visible search button near the clock/date header.
-                        val searchInteraction = remember { MutableInteractionSource() }
-                        val searchButtonModifier = landscapeGeometry?.let { geometry ->
-                            val b = LandscapeLayout.homeSearchBounds(geometry)
+                        } else {
                             Modifier
-                                .offset(x = metrics.dp(b.left), y = metrics.dp(b.top))
-                                .size(width = metrics.dp(b.width), height = metrics.dp(b.height))
-                        } ?: Modifier
-                            .align(if (metrics.mirrored) Alignment.TopStart else Alignment.TopEnd)
-                            .padding(
-                                top = metrics.dp(Tuning.SearchButtonTopDp),
-                                start = if (metrics.mirrored) metrics.dp(Tuning.SearchButtonMarginDp) else 0.dp,
-                                end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.SearchButtonMarginDp),
-                            )
-                            .size(metrics.dp(metrics.touchSizeDp(Tuning.SearchButtonSizeDp)))
-                        Box(
-                            modifier = searchButtonModifier
-                                .clip(CircleShape)
-                                .background(Tuning.SearchButtonBackground)
-                                .semantics { contentDescription = "Search" }
-                                .clickable(
-                                    interactionSource = searchInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = "Search",
-                                    onClick = { openSearch("") },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SearchGlyph(
-                                modifier = Modifier.size(metrics.dp(Tuning.SearchButtonGlyphDp)),
-                                color = Tuning.TextPrimary.copy(alpha = Tuning.SearchButtonAlpha),
-                            )
+                                .align(if (metrics.mirrored) Alignment.TopStart else Alignment.TopEnd)
+                                .padding(
+                                    top = metrics.dp(Tuning.SearchButtonTopDp),
+                                    start = if (metrics.mirrored) metrics.dp(Tuning.SearchButtonMarginDp) else 0.dp,
+                                    end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.SearchButtonMarginDp),
+                                )
+                                .size(
+                                    width = metrics.dp(Tuning.SearchCapsuleWidthDp),
+                                    height = metrics.dp(metrics.touchSizeDp(Tuning.SearchButtonSizeDp)),
+                                )
                         }
+                        val searchCapsuleWidthDp = searchCapsuleBounds?.width ?: Tuning.SearchCapsuleWidthDp
+                        SystemSearchCapsule(
+                            metrics = metrics,
+                            status = systemStatus,
+                            batteryPercent = batteryPercent,
+                            compact = searchCapsuleWidthDp < 88f,
+                            onClick = { openSearch("") },
+                            modifier = searchCapsuleModifier
+                                .graphicsLayer { alpha = if (clockPickerOpen) 0f else 1f },
+                        )
                         FavoritesList(
                             favorites = favorites,
                             iconVersion = iconVersion,
                             iconFor = iconFor,
                             metrics = metrics,
-                            onLaunch = actions.onLaunch,
-                            onLongPress = { menuApp = it },
+                            pressController = pressController,
+                            onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
+                            onLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
                             modifier = Modifier.fillMaxSize(),
                             iconsMasked = iconsMasked,
                             notificationCounts = notificationCounts,
                             accent = accent,
-                            portraitTopDp = metrics.portraitFavoritesTopDp(settings.calendarShowDate),
+                            portraitTopDp = Tuning.FavoritesTopDp,
                         )
                         HomeGlance(
                             metrics = metrics,
@@ -703,9 +749,8 @@ fun HomeScreen(
                             weatherState = weatherState,
                             calendarEvents = calendarEvents,
                             batteryPercent = batteryPercent,
-                            nowMillis = nowMillis,
-                            system24Hour = system24Hour,
                             onOpenToday = { openToday() },
+                            portraitColumnWidthDp = portraitGlanceColumnWidth,
                         )
                         if (settings.mediaPlayerEnabled && mediaState != null) {
                             val startPad = if (metrics.mirrored) Tuning.MediaCardRailMarginDp else Tuning.MediaCardMarginDp
@@ -1002,6 +1047,19 @@ fun HomeScreen(
                     )
                 }
 
+                ClockPicker(
+                    open = clockPickerOpen,
+                    metrics = metrics,
+                    accent = accent,
+                    hapticsEnabled = settings.hapticsEnabled,
+                    onSelectStyle = actions.onClockStyleChange,
+                    onHourFormatChange = actions.onClockHourFormatChange,
+                    onShowDateChange = actions.onCalendarShowDateChange,
+                    onSizeChange = actions.onClockSizeChange,
+                    onAlignmentChange = actions.onClockAlignmentChange,
+                    onDismissRequest = { clockPickerOpen = false },
+                )
+
                 WidgetSheet(
                     open = sheetOpen,
                     startPage = sheetStartPage,
@@ -1014,9 +1072,10 @@ fun HomeScreen(
                     iconPacks = iconPacks,
                     iconVersion = iconVersion,
                     iconFor = iconFor,
-                    previewTime = clock.time,
-                    nowMillis = nowMillis,
-                    system24Hour = system24Hour,
+                    onOpenClockPicker = {
+                        sheetOpen = false
+                        clockPickerOpen = true
+                    },
                     calendarAccessGranted = calendarAccessGranted,
                     weatherLocationGranted = weatherLocationGranted,
                     mediaAccessGranted = mediaAccessGranted,
@@ -1024,7 +1083,10 @@ fun HomeScreen(
                     widgetProviders = widgetProviders,
                     pinnedWidgets = pinnedWidgets,
                     actions = actions,
-                    onAppLongPress = { menuApp = it },
+                    onAppLongPress = {
+                        menuStartRenaming = false
+                        menuApp = it
+                    },
                     onDismissRequest = { sheetOpen = false },
                 )
 
@@ -1037,7 +1099,10 @@ fun HomeScreen(
                         icon = icon,
                         metrics = metrics,
                         accent = accent,
-                        onDismiss = { menuApp = null },
+                        onDismiss = {
+                            menuApp = null
+                            menuStartRenaming = false
+                        },
                         onToggleFavorite = { makeFavorite -> actions.onToggleFavorite(app, makeFavorite) },
                         onRename = { label -> actions.onRenameApp(app.key, label) },
                         onHide = { actions.onHideApp(app) },
@@ -1045,6 +1110,7 @@ fun HomeScreen(
                         onUninstall = { actions.onUninstall(app) },
                         onLaunchShortcut = { shortcutId -> actions.onLaunchShortcut(app, shortcutId) },
                         iconsMasked = iconsMasked,
+                        startRenaming = menuStartRenaming,
                     )
                 }
 
@@ -1057,8 +1123,6 @@ fun HomeScreen(
                         calendarEvents = calendarEvents,
                         calendarAccessGranted = calendarAccessGranted,
                         nextAlarmMillis = nextAlarmMillis,
-                        nowMillis = nowMillis,
-                        system24Hour = system24Hour,
                         actions = actions,
                         onDismiss = { todayOpen = false },
                     )
@@ -1090,6 +1154,15 @@ fun HomeScreen(
                     }
                 }
             }
+
+            PressDepthEffects(
+                active = pressController.session != null,
+                reducedMotion = reducedMotion,
+            )
+            PressActionSheetHost(
+                controller = pressController,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

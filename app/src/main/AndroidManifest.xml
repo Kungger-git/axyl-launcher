@@ -8,6 +8,8 @@
 
     <!-- Step 5 features; each runtime permission is requested only when its feature is on. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Normal permission for the compact search capsule's connectivity dot. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -74,6 +76,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.press.PressDemoActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="true"
+            android:label="Press &amp; Hold Demo"
+            android:theme="@style/Theme.Axyl" />
+
+        <activity
+            android:name=".ui.press.PressDemoTargetActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:theme="@style/Theme.Axyl" />
 
         <receiver
             android:name=".admin.AxylDeviceAdminReceiver"

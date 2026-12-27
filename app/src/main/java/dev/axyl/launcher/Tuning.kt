@@ -177,6 +177,35 @@ object Tuning {
     const val ClockLongPressWidthDp = 230f
     const val ClockLongPressHeightDp = 97f
 
+    // Fixed clock slot and themeable clock system.
+    const val ClockSizeMinScale = 0.8f
+    const val ClockSizeMaxScale = 1.25f
+    const val ClockSizeStep = 0.05f
+    const val ClockSlotSideInsetDp = 16f
+    const val ClockSlotTopClearanceDp = 6f
+    const val ClockSlotMinTopDp = 44f
+    const val ClockSlotBottomGapDp = 4f
+    // Non-Terminal styles fit inside this centered optical column so they never reach the
+    // search button in the top corner, even with enlarged system fonts.
+    const val ClockContentMaxWidthDp = 220f
+    const val ClockStyleCrossfadeMs = 180
+    const val ClockPickerPreviewMaxWidthDp = 286f
+    const val ClockPickerPreviewMaxHeightDp = 292f
+    // Telemetry accents: two restrained hues beside the user accent pivot.
+    val TelemetryTeal = Color(0xFF4FA39D)
+    val TelemetryAmber = Color(0xFFE2A03F)
+    val TelemetrySage = Color(0xFFA9B8A8)
+    val TelemetryObsidian = Color(0xFF0A0A0A)
+    const val ClockPickerPageGapDp = 14f
+    const val ClockPickerCornerDp = 26f
+    const val ClockPickerControlCornerDp = 28f
+    const val ClockPickerHorizontalPaddingDp = 20f
+    const val ClockPickerTopPaddingDp = 12f
+    const val ClockPickerBottomPaddingDp = 22f
+    const val ClockPickerControlMaxWidthDp = 520f
+    const val ClockPickerLandscapeControlsWidthDp = 340f
+    const val ClockPickerPreviewLabelGapDp = 10f
+
     // ---------------------------------------------------------------- favorites
     // Rows are 56.3 dp apart with a 38 dp icon centred: row 0 icon top = ~294.5 dp, matching
     // the sheet's measured row pitch.
@@ -491,6 +520,7 @@ object Tuning {
     const val GlanceEventLineHeightSp = 16.5f
     const val GlanceWeatherGlyphDp = 23f
     const val GlanceBatteryGlyphDp = 18f
+    const val GlanceBatteryGlyphGapDp = 3f
     const val GlanceBatteryFontSizeSp = 14.5f
     const val GlanceItemGapDp = 6f
     const val GlanceDescGapDp = 1f
@@ -500,6 +530,37 @@ object Tuning {
     const val GlanceEventDotGapDp = 6f
     const val GlanceMaxEvents = 2
     const val GlanceGlyphStroke = 1.9f
+    const val GlancePillHorizontalPaddingDp = 8f
+    const val GlancePillVerticalPaddingDp = 4f
+    const val GlancePillCornerDp = 18f
+    const val GlancePillTintAlpha = 0.14f
+    const val GlancePillStrokeDp = 1.1f
+    const val GlancePillGlyphDp = 18f
+    const val GlancePillTempFontSizeSp = 18f
+    const val GlancePillTempLineHeightSp = 21f
+    const val GlancePillDewFontSizeSp = 10.5f
+    const val GlancePillDewLineHeightSp = 13f
+    const val GlancePillItemGapDp = 5f
+    const val GlancePillDewGapDp = 2f
+    // Portrait companion: clock column leaves clear room for the glance cluster on the right.
+    const val ClockColumnCapWithGlanceDp = 150f
+    const val CompanionColumnGapDp = 8f
+    const val GlanceMinColumnWidthDp = 96f
+    const val GlancePillSameRowMinWidthDp = 136f
+    const val GlanceStackFontScaleThreshold = 1.05f
+    const val GlanceStackGapDp = 4f
+    val GlancePillBackground = EmberPalette.Bg.copy(alpha = GlancePillTintAlpha)
+    val GlancePillStroke = EmberPalette.Fg.copy(alpha = 0.22f)
+
+    // Lightweight system telemetry used by the search capsule and CLI readout.
+    const val SystemStatusRefreshMs = 30_000L
+    const val SystemCapsuleDotDp = 6f
+    const val SystemCapsuleDividerHeightDp = 18f
+    const val SystemCapsuleTextFontSizeSp = 11.5f
+    const val SystemCapsuleTextLineHeightSp = 14f
+    const val SystemCapsuleDotGapDp = 6f
+    const val SystemCapsuleGlyphGapDp = 8f
+    const val SystemCapsuleDividerGapDp = 8f
 
     // Weather (Open-Meteo) and location/calendar refresh timing.
     const val WeatherRefreshIntervalMs = 15 * 60 * 1000L
@@ -579,10 +640,18 @@ object Tuning {
     // ---------------------------------------------------------------- universal search (tier A1)
     const val SearchButtonTopDp = 142f
     const val SearchButtonSizeDp = 44f
+    const val SearchCapsuleWidthDp = 112f
+    const val SearchCapsuleHorizontalPaddingDp = 12f
     const val SearchButtonGlyphDp = 20f
+    const val SearchCapsuleGlyphDp = 17f
     const val SearchButtonAlpha = 0.72f
     const val SearchButtonMarginDp = 36f
+    const val SearchCapsuleCornerDp = 24f
+    const val SearchCapsuleStrokeDp = 1.1f
+    const val SearchCapsuleTintAlpha = 0.14f
     val SearchButtonBackground = EmberPalette.Bg.copy(alpha = 0.20f)
+    val SearchCapsuleBackground = EmberPalette.Bg.copy(alpha = SearchCapsuleTintAlpha)
+    val SearchCapsuleStroke = EmberPalette.Fg.copy(alpha = 0.22f)
     const val SearchPanelTopDp = 58f
     const val SearchPanelSideMarginDp = 20f
     const val SearchPanelCornerDp = 26f

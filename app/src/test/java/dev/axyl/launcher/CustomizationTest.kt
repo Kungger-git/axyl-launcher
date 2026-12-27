@@ -1,7 +1,9 @@
 package dev.axyl.launcher
 
 import dev.axyl.launcher.data.ClockHourFormat
-import dev.axyl.launcher.data.ClockStyle
+import dev.axyl.launcher.data.ClockPreferenceRules
+import dev.axyl.launcher.data.ClockPreferences
+import dev.axyl.launcher.data.ClockStyleIds
 import dev.axyl.launcher.data.CustomizationRules
 import dev.axyl.launcher.data.LauncherFont
 import dev.axyl.launcher.data.LauncherSettings
@@ -43,10 +45,11 @@ class CustomizationTest {
 
     @Test
     fun `enum storage keys resolve and reject unknown values`() {
-        ClockStyle.entries.forEach { assertEquals(it, CustomizationRules.clockStyleOrNull(it.storageKey)) }
         ClockHourFormat.entries.forEach { assertEquals(it, CustomizationRules.clockHourFormatOrNull(it.storageKey)) }
         LauncherFont.entries.forEach { assertEquals(it, CustomizationRules.launcherFontOrNull(it.storageKey)) }
-        assertNull(CustomizationRules.clockStyleOrNull("nope"))
+        assertEquals(ClockStyleIds.TERMINAL, ClockPreferenceRules.styleIdOrNull(ClockStyleIds.CLASSIC))
+        assertEquals(ClockStyleIds.EDITORIAL, ClockPreferenceRules.styleIdOrNull(" editorial "))
+        assertNull(ClockPreferenceRules.styleIdOrNull("   "))
         assertNull(CustomizationRules.clockHourFormatOrNull(""))
         assertNull(CustomizationRules.launcherFontOrNull(null))
     }
@@ -138,8 +141,9 @@ class CustomizationTest {
         assertEquals(Tuning.WaveSigmaDp, defaults.waveWidthDp, 0f)
         assertEquals(Tuning.WaveAmplitudeMaxDp, defaults.waveAmplitudeDp, 0f)
         assertEquals(Tuning.DefaultAccentArgb, defaults.accentColorArgb)
-        assertEquals(ClockStyle.Classic, defaults.clockStyle)
-        assertEquals(ClockHourFormat.System, defaults.clockHourFormat)
+        val clockDefaults = ClockPreferences()
+        assertEquals(ClockStyleIds.TERMINAL, clockDefaults.styleId)
+        assertEquals(ClockHourFormat.System, clockDefaults.hourFormat)
         assertEquals(LauncherFont.Nunito, defaults.font)
         assertTrue(defaults.hapticsEnabled)
         assertEquals(false, defaults.leftHanded)

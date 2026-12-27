@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import dev.axyl.launcher.Tuning
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -21,7 +22,6 @@ data class LauncherSettings(
     val favoritesSeeded: Boolean = false,
     val rolePrompted: Boolean = false,
     val calendarShowEvents: Boolean = true,
-    val calendarShowDate: Boolean = true,
     val weatherEnabled: Boolean = false,
     val weatherUnit: TemperatureUnit = TemperatureUnit.Celsius,
     val mediaPlayerEnabled: Boolean = false,
@@ -29,8 +29,6 @@ data class LauncherSettings(
     // Step 4: customization and app management.
     val renameOverrides: Map<String, String> = emptyMap(),
     val hiddenApps: Set<String> = emptySet(),
-    val clockStyle: ClockStyle = ClockStyle.Classic,
-    val clockHourFormat: ClockHourFormat = ClockHourFormat.System,
     val iconSizeDp: Float = Tuning.FavoriteIconSizeDp,
     val rowSpacingDp: Float = Tuning.FavoriteRowHeightDp,
     val labelSizeSp: Float = Tuning.FavoriteLabelFontSizeSp,
@@ -72,6 +70,8 @@ class SettingsRepository(context: Context) {
         val hiddenApps = stringPreferencesKey("hidden_apps")
         val clockStyle = stringPreferencesKey("clock_style")
         val clockHourFormat = stringPreferencesKey("clock_hour_format")
+        val clockSizeScale = floatPreferencesKey("clock_size_scale")
+        val clockAlignment = stringPreferencesKey("clock_alignment")
         val iconSizeDp = floatPreferencesKey("icon_size_dp")
         val rowSpacingDp = floatPreferencesKey("row_spacing_dp")
         val labelSizeSp = floatPreferencesKey("label_size_sp")
@@ -90,11 +90,13 @@ class SettingsRepository(context: Context) {
         val lockHiddenApps = booleanPreferencesKey("lock_hidden_apps")
     }
 
-    /** Null until the first disk read finishes, so first-run seeding can never race a saved list. */
-    val settings: Flow<LauncherSettings?> = dataStore.data
+    private val preferences: Flow<Preferences> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
+
+    /** Null until the first disk read finishes, so first-run seeding can never race a saved list. */
+    val settings: Flow<LauncherSettings?> = preferences
         .map { prefs ->
             val defaults = LauncherSettings()
             CustomizationRules.sanitize(
@@ -103,15 +105,12 @@ class SettingsRepository(context: Context) {
                     favoritesSeeded = prefs[Keys.favoritesSeeded] ?: false,
                     rolePrompted = prefs[Keys.rolePrompted] ?: false,
                     calendarShowEvents = prefs[Keys.calendarShowEvents] ?: true,
-                    calendarShowDate = prefs[Keys.calendarShowDate] ?: true,
                     weatherEnabled = prefs[Keys.weatherEnabled] ?: false,
                     weatherUnit = CustomizationRules.temperatureUnitOrNull(prefs[Keys.weatherUnit]) ?: defaults.weatherUnit,
                     mediaPlayerEnabled = prefs[Keys.mediaPlayerEnabled] ?: false,
                     batteryPercentageEnabled = prefs[Keys.batteryPercentageEnabled] ?: false,
                     renameOverrides = SettingsCodec.decodeMap(prefs[Keys.renames]),
                     hiddenApps = SettingsCodec.decodeSet(prefs[Keys.hiddenApps]),
-                    clockStyle = CustomizationRules.clockStyleOrNull(prefs[Keys.clockStyle]) ?: defaults.clockStyle,
-                    clockHourFormat = CustomizationRules.clockHourFormatOrNull(prefs[Keys.clockHourFormat]) ?: defaults.clockHourFormat,
                     iconSizeDp = prefs[Keys.iconSizeDp] ?: defaults.iconSizeDp,
                     rowSpacingDp = prefs[Keys.rowSpacingDp] ?: defaults.rowSpacingDp,
                     labelSizeSp = prefs[Keys.labelSizeSp] ?: defaults.labelSizeSp,
@@ -132,6 +131,23 @@ class SettingsRepository(context: Context) {
                 ),
             )
         }
+        .distinctUntilChanged()
+
+    /** Clock-only state. Updating a clock option never emits on [settings]. */
+    val clockPreferences: Flow<ClockPreferences> = preferences
+        .map { prefs ->
+            val defaults = ClockPreferences()
+            ClockPreferenceRules.sanitize(
+                ClockPreferences(
+                    styleId = ClockPreferenceRules.styleIdOrNull(prefs[Keys.clockStyle]) ?: defaults.styleId,
+                    hourFormat = CustomizationRules.clockHourFormatOrNull(prefs[Keys.clockHourFormat]) ?: defaults.hourFormat,
+                    showDate = prefs[Keys.calendarShowDate] ?: defaults.showDate,
+                    sizeScale = prefs[Keys.clockSizeScale] ?: defaults.sizeScale,
+                    alignment = ClockPreferenceRules.alignmentOrNull(prefs[Keys.clockAlignment]) ?: defaults.alignment,
+                ),
+            )
+        }
+        .distinctUntilChanged()
 
     suspend fun seedFavorites(keys: List<String>) {
         dataStore.edit { prefs ->
@@ -235,12 +251,22 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setClockStyle(style: ClockStyle) {
-        dataStore.edit { prefs -> prefs[Keys.clockStyle] = style.storageKey }
+    suspend fun setClockStyle(styleId: String) {
+        val clean = ClockPreferenceRules.styleIdOrNull(styleId) ?: return
+        dataStore.edit { prefs -> prefs[Keys.clockStyle] = clean }
     }
 
     suspend fun setClockHourFormat(format: ClockHourFormat) {
         dataStore.edit { prefs -> prefs[Keys.clockHourFormat] = format.storageKey }
+    }
+
+    suspend fun setClockSizeScale(value: Float) {
+        val v = ClockPreferenceRules.clampSizeScale(value)
+        dataStore.edit { prefs -> prefs[Keys.clockSizeScale] = v }
+    }
+
+    suspend fun setClockAlignment(alignment: ClockAlignment) {
+        dataStore.edit { prefs -> prefs[Keys.clockAlignment] = alignment.storageKey }
     }
 
     suspend fun setIconSizeDp(value: Float) {
@@ -352,22 +378,25 @@ class SettingsRepository(context: Context) {
     }
 
     /** Applies a decoded backup atomically, preserving the HOME-role bookkeeping flags. */
-    suspend fun importSettings(imported: LauncherSettings) {
+    suspend fun importSettings(imported: LauncherSettings, clock: ClockPreferences = ClockPreferences()) {
         val s = CustomizationRules.sanitize(imported)
+        val c = ClockPreferenceRules.sanitize(clock)
         dataStore.edit { prefs ->
             prefs[Keys.favorites] = SettingsCodec.encodeList(s.favorites)
             prefs[Keys.favoritesSeeded] = true
             prefs[Keys.rolePrompted] = true
             prefs[Keys.calendarShowEvents] = s.calendarShowEvents
-            prefs[Keys.calendarShowDate] = s.calendarShowDate
+            prefs[Keys.calendarShowDate] = c.showDate
             prefs[Keys.weatherEnabled] = s.weatherEnabled
             prefs[Keys.weatherUnit] = s.weatherUnit.storageKey
             prefs[Keys.mediaPlayerEnabled] = s.mediaPlayerEnabled
             prefs[Keys.batteryPercentageEnabled] = s.batteryPercentageEnabled
             prefs[Keys.renames] = SettingsCodec.encodeMap(s.renameOverrides)
             prefs[Keys.hiddenApps] = SettingsCodec.encodeSet(s.hiddenApps)
-            prefs[Keys.clockStyle] = s.clockStyle.storageKey
-            prefs[Keys.clockHourFormat] = s.clockHourFormat.storageKey
+            prefs[Keys.clockStyle] = c.styleId
+            prefs[Keys.clockHourFormat] = c.hourFormat.storageKey
+            prefs[Keys.clockSizeScale] = c.sizeScale
+            prefs[Keys.clockAlignment] = c.alignment.storageKey
             prefs[Keys.iconSizeDp] = s.iconSizeDp
             prefs[Keys.rowSpacingDp] = s.rowSpacingDp
             prefs[Keys.labelSizeSp] = s.labelSizeSp

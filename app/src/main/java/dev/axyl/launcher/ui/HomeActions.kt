@@ -1,11 +1,12 @@
 package dev.axyl.launcher.ui
 
 import dev.axyl.launcher.apps.AppEntry
+import dev.axyl.launcher.data.ClockAlignment
 import dev.axyl.launcher.data.ClockHourFormat
-import dev.axyl.launcher.data.ClockStyle
 import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherFont
 import dev.axyl.launcher.data.TemperatureUnit
+import dev.axyl.launcher.ui.press.PressAnchor
 import dev.axyl.launcher.widgets.WidgetProviderOption
 
 /** All state-changing callbacks the launcher UI can invoke. Owned by MainActivity. */
@@ -46,8 +47,10 @@ data class HomeActions(
     val onHideApp: (AppEntry) -> Unit,
     val onUnhideApp: (String) -> Unit,
     // Clock.
-    val onClockStyleChange: (ClockStyle) -> Unit,
+    val onClockStyleChange: (String) -> Unit,
     val onClockHourFormatChange: (ClockHourFormat) -> Unit,
+    val onClockSizeChange: (Float) -> Unit,
+    val onClockAlignmentChange: (ClockAlignment) -> Unit,
     // Home Screen Settings.
     val onIconSizeChange: (Float) -> Unit,
     val onRowSpacingChange: (Float) -> Unit,
@@ -63,6 +66,8 @@ data class HomeActions(
     val onImportSettings: () -> Unit,
     // Apps.
     val onLaunch: (AppEntry) -> Unit,
+    /** When set, row taps launch from the pressed row's window bounds (ActivityOptions). */
+    val onLaunchWithBounds: ((AppEntry, PressAnchor?) -> Unit)? = null,
     val onAppInfo: (AppEntry) -> Unit,
     val onUninstall: (AppEntry) -> Unit,
 )

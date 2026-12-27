@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressSheetController
 
 /**
  * One held/selected rail section rendered at the fixed group header top; tall lists scroll
@@ -48,9 +50,10 @@ fun GroupSection(
     iconFor: (String) -> ImageBitmap?,
     recentApps: List<AppEntry>,
     scrollEnabled: Boolean,
-    onLaunch: (AppEntry) -> Unit,
+    pressController: PressSheetController,
+    onLaunch: (AppEntry, PressAnchor) -> Unit,
     onHomeSettings: () -> Unit,
-    onAppLongPress: (AppEntry) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
     modifier: Modifier = Modifier,
     iconsMasked: Boolean = false,
     notificationCounts: Map<String, Int> = emptyMap(),
@@ -125,6 +128,7 @@ fun GroupSection(
                     iconVersion = iconVersion,
                     iconFor = iconFor,
                     recentApps = recentApps,
+                    pressController = pressController,
                     onLaunch = onLaunch,
                     onAppLongPress = onAppLongPress,
                     onHomeSettings = onHomeSettings,
@@ -140,6 +144,7 @@ fun GroupSection(
                     metrics = metrics,
                     iconVersion = iconVersion,
                     iconFor = iconFor,
+                    pressController = pressController,
                     onLaunch = onLaunch,
                     onAppLongPress = onAppLongPress,
                     iconsMasked = iconsMasked,
@@ -160,8 +165,9 @@ private fun SectionApps(
     metrics: HomeMetrics,
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
-    onLaunch: (AppEntry) -> Unit,
-    onAppLongPress: (AppEntry) -> Unit,
+    pressController: PressSheetController,
+    onLaunch: (AppEntry, PressAnchor) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
     iconsMasked: Boolean,
     notificationCounts: Map<String, Int>,
     accent: Color,
@@ -177,7 +183,8 @@ private fun SectionApps(
                 labelFontSizeSp = metrics.groupLabelSizeSp,
                 labelMaxWidthDp = labelMaxWidthDp,
                 labelOffsetYDp = Tuning.GroupLabelOffsetYDp,
-                onLaunch = onLaunch,
+                pressController = pressController,
+                onTap = onLaunch,
                 onLongPress = onAppLongPress,
                 iconsMasked = iconsMasked,
                 notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
@@ -193,8 +200,9 @@ private fun LauncherRows(
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     recentApps: List<AppEntry>,
-    onLaunch: (AppEntry) -> Unit,
-    onAppLongPress: (AppEntry) -> Unit,
+    pressController: PressSheetController,
+    onLaunch: (AppEntry, PressAnchor) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
     onHomeSettings: () -> Unit,
     iconsMasked: Boolean,
     notificationCounts: Map<String, Int>,
@@ -289,7 +297,8 @@ private fun LauncherRows(
                         labelFontSizeSp = metrics.groupLabelSizeSp,
                         labelMaxWidthDp = labelMaxWidthDp,
                         labelOffsetYDp = Tuning.GroupLabelOffsetYDp,
-                        onLaunch = onLaunch,
+                        pressController = pressController,
+                        onTap = onLaunch,
                         onLongPress = onAppLongPress,
                         iconsMasked = iconsMasked,
                         notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },

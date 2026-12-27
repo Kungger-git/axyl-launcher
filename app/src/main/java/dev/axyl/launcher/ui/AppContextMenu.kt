@@ -74,6 +74,7 @@ fun AppContextMenu(
     onUninstall: () -> Unit,
     onLaunchShortcut: (String) -> Unit = {},
     iconsMasked: Boolean = false,
+    startRenaming: Boolean = false,
 ) {
     AxylModalDialog(
         paneTitle = "App options for ${app.label}",
@@ -95,6 +96,7 @@ fun AppContextMenu(
             onUninstall = onUninstall,
             onLaunchShortcut = onLaunchShortcut,
             iconsMasked = iconsMasked,
+            startRenaming = startRenaming,
         )
     }
 }
@@ -115,8 +117,9 @@ private fun AppContextMenuContent(
     onUninstall: () -> Unit,
     onLaunchShortcut: (String) -> Unit = {},
     iconsMasked: Boolean = false,
+    startRenaming: Boolean = false,
 ) {
-    var renaming by remember(app.key) { mutableStateOf(false) }
+    var renaming by remember(app.key, startRenaming) { mutableStateOf(startRenaming) }
     var draft by remember(app.key) { mutableStateOf(app.label) }
     var shortcuts by remember(app.key) { mutableStateOf(emptyList<AppShortcut>()) }
     val context = LocalContext.current

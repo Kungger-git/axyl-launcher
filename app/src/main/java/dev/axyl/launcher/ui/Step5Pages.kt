@@ -36,11 +36,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarMath
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.data.TemperatureUnit
+import dev.axyl.launcher.ui.clock.LocalClockRuntime
 import dev.axyl.launcher.widgets.PinnedWidgetInfo
 import dev.axyl.launcher.widgets.WidgetHostManager
 import dev.axyl.launcher.widgets.WidgetProviderOption
@@ -55,10 +57,9 @@ internal fun CalendarPage(
     actions: HomeActions,
     accessGranted: Boolean,
     events: List<CalendarEvent>,
-    nowMillis: Long,
-    system24Hour: Boolean,
 ) {
     val accent = Color(settings.accentColorArgb)
+    val clockPreferences by LocalClockRuntime.current.preferences.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -90,7 +91,7 @@ internal fun CalendarPage(
             title = "Show date",
             subtitle = "Date under the clock",
             metrics = metrics,
-            checked = settings.calendarShowDate,
+            checked = clockPreferences.showDate,
             onCheckedChange = actions.onCalendarShowDateChange,
             accent = accent,
             icon = { ClockGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
@@ -144,9 +145,6 @@ internal fun CalendarPage(
                     events.take(Tuning.CalendarPageEventLimit).forEachIndexed { index, event ->
                         CalendarEventRow(
                             event = event,
-                            settings = settings,
-                            nowMillis = nowMillis,
-                            system24Hour = system24Hour,
                             metrics = metrics,
                             accent = accent,
                         )
@@ -177,12 +175,12 @@ internal fun CalendarPage(
 @Composable
 private fun CalendarEventRow(
     event: CalendarEvent,
-    settings: LauncherSettings,
-    nowMillis: Long,
-    system24Hour: Boolean,
     metrics: HomeMetrics,
     accent: Color,
 ) {
+    val clockRuntime = LocalClockRuntime.current
+    val clockPreferences by clockRuntime.preferences.collectAsStateWithLifecycle()
+    val timeState by clockRuntime.timeSource.state.collectAsStateWithLifecycle()
     val dotColor = event.color?.let { Color(it.toLong() or 0xFF000000L) } ?: accent
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -221,9 +219,9 @@ private fun CalendarEventRow(
             val time = CalendarMath.timeLabel(
                 beginMillis = event.beginMillis,
                 allDay = event.allDay,
-                hourFormat = settings.clockHourFormat,
-                system24Hour = system24Hour,
-                nowMillis = nowMillis,
+                hourFormat = clockPreferences.hourFormat,
+                system24Hour = timeState.is24Hour,
+                nowMillis = timeState.nowMillis,
             )
             val subtitle = if (!event.location.isNullOrBlank()) "$time · ${event.location}" else time
             Text(

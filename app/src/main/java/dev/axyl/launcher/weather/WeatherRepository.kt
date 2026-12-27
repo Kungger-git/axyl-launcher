@@ -86,9 +86,9 @@ private fun fetchOpenMeteo(latitude: Double, longitude: Double, nowMillis: Long)
         String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
+                "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,dew_point_2m" +
                 "&hourly=temperature_2m,weather_code,is_day" +
-                "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
                 "&forecast_days=%d&timezone=auto",
             latitude,
             longitude,

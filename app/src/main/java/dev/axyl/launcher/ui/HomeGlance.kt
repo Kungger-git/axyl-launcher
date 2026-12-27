@@ -3,6 +3,7 @@ package dev.axyl.launcher.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,11 +47,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarMath
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.media.MediaUiState
+import dev.axyl.launcher.ui.clock.LocalClockRuntime
 import dev.axyl.launcher.weather.WeatherKind
 import dev.axyl.launcher.weather.WeatherMath
 import dev.axyl.launcher.weather.WeatherUiState
@@ -64,20 +69,20 @@ fun BoxScope.HomeGlance(
     weatherState: WeatherUiState,
     calendarEvents: List<CalendarEvent>,
     batteryPercent: Int?,
-    nowMillis: Long,
-    system24Hour: Boolean,
     onOpenToday: (() -> Unit)? = null,
+    portraitColumnWidthDp: Float = Tuning.GlanceColumnWidthDp,
 ) {
+    val clockRuntime = LocalClockRuntime.current
+    val clockTime by clockRuntime.timeSource.state.collectAsStateWithLifecycle()
+    val clockPreferences by clockRuntime.preferences.collectAsStateWithLifecycle()
+    val nowMillis = clockTime.nowMillis
+    val system24Hour = clockTime.is24Hour
     val showWeather = settings.weatherEnabled
     val showBattery = settings.batteryPercentageEnabled && batteryPercent != null
     val showEvents = settings.calendarShowEvents && calendarEvents.isNotEmpty()
     if (!showWeather && !showBattery && !showEvents) return
 
     val shadow = rememberAxylShadow()
-    val tempStyle = remember(metrics, shadow) {
-        axylTextStyle(metrics, Tuning.GlanceTempFontSizeSp, FontWeight.SemiBold, shadow)
-            .copy(lineHeight = metrics.sp(Tuning.GlanceTempLineHeightSp))
-    }
     val batteryStyle = remember(metrics, shadow) {
         axylTextStyle(metrics, Tuning.GlanceBatteryFontSizeSp, FontWeight.SemiBold, shadow)
             .copy(lineHeight = metrics.sp(Tuning.GlanceBatteryFontSizeSp * 1.2f))
@@ -94,6 +99,7 @@ fun BoxScope.HomeGlance(
             .copy(lineHeight = metrics.sp(Tuning.GlanceEventLineHeightSp))
     }
     val accent = Color(settings.accentColorArgb)
+    val fontScale = LocalDensity.current.fontScale
     val snapshot = weatherState.snapshot
     val horizontal = if (metrics.mirrored) Alignment.Start else Alignment.End
     val glanceInteraction = remember { MutableInteractionSource() }
@@ -114,7 +120,7 @@ fun BoxScope.HomeGlance(
                 end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.GlanceEndMarginDp),
             )
             .padding(top = metrics.dp(Tuning.GlanceTopDp))
-            .width(metrics.dp(Tuning.GlanceColumnWidthDp))
+            .width(metrics.dp(portraitColumnWidthDp))
             .heightIn(min = metrics.dp(metrics.touchSizeDp(Tuning.MinTouchDp)))
     }.then(
         if (canOpenToday) {
@@ -123,7 +129,7 @@ fun BoxScope.HomeGlance(
                 indication = null,
                 role = Role.Button,
                 onClickLabel = "Open Today",
-                onClick = { onOpenToday?.invoke() },
+                onClick = { onOpenToday() },
             )
         } else {
             Modifier
@@ -135,16 +141,29 @@ fun BoxScope.HomeGlance(
         horizontalAlignment = horizontal,
     ) {
         if (showWeather || showBattery) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(metrics.dp(Tuning.GlanceItemGapDp)),
-            ) {
-                if (metrics.mirrored) {
-                    if (showBattery) BatteryBadge(batteryPercent, metrics, batteryStyle)
-                    if (showWeather) WeatherTempBadge(snapshot, weatherState, settings, metrics, tempStyle)
-                } else {
-                    if (showWeather) WeatherTempBadge(snapshot, weatherState, settings, metrics, tempStyle)
-                    if (showBattery) BatteryBadge(batteryPercent, metrics, batteryStyle)
+            val stackBattery = showWeather && showBattery &&
+                !metrics.landscape &&
+                HomeCompanionLayout.stackBatteryUnderWeather(portraitColumnWidthDp, fontScale)
+            if (stackBattery) {
+                Column(horizontalAlignment = horizontal) {
+                    RadarWeatherPill(snapshot, weatherState, settings, metrics)
+                    Spacer(Modifier.height(metrics.dp(Tuning.GlanceStackGapDp)))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BatteryBadge(batteryPercent, metrics, batteryStyle)
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.dp(Tuning.GlanceItemGapDp)),
+                ) {
+                    if (metrics.mirrored) {
+                        if (showBattery) BatteryBadge(batteryPercent, metrics, batteryStyle)
+                        if (showWeather) RadarWeatherPill(snapshot, weatherState, settings, metrics)
+                    } else {
+                        if (showWeather) RadarWeatherPill(snapshot, weatherState, settings, metrics)
+                        if (showBattery) BatteryBadge(batteryPercent, metrics, batteryStyle)
+                    }
                 }
             }
         }
@@ -153,7 +172,12 @@ fun BoxScope.HomeGlance(
             val description = when {
                 snapshot != null -> WeatherMath.describe(snapshot.weatherCode)
                 weatherState.loading -> "Updating…"
-                else -> weatherState.error?.takeIf { it.isNotBlank() } ?: "Unavailable"
+                else -> when (weatherState.error) {
+                    "Location unavailable" -> "No location"
+                    "Location permission needed" -> "Location off"
+                    "Weather unavailable" -> "Offline"
+                    else -> weatherState.error?.takeIf { it.isNotBlank() } ?: "Unavailable"
+                }
             }
             Text(
                 text = description,
@@ -179,7 +203,7 @@ fun BoxScope.HomeGlance(
                         Text(
                             text = CalendarMath.line(
                                 event = event,
-                                hourFormat = settings.clockHourFormat,
+                                hourFormat = clockPreferences.hourFormat,
                                 system24Hour = system24Hour,
                                 nowMillis = nowMillis,
                             ),
@@ -198,7 +222,7 @@ fun BoxScope.HomeGlance(
                         Text(
                             text = CalendarMath.line(
                                 event = event,
-                                hourFormat = settings.clockHourFormat,
+                                hourFormat = clockPreferences.hourFormat,
                                 system24Hour = system24Hour,
                                 nowMillis = nowMillis,
                             ),
@@ -227,35 +251,98 @@ private fun EventDot(metrics: HomeMetrics, accent: Color) {
 }
 
 @Composable
-private fun WeatherTempBadge(
+private fun RadarWeatherPill(
     snapshot: dev.axyl.launcher.weather.WeatherSnapshot?,
     state: WeatherUiState,
     settings: LauncherSettings,
     metrics: HomeMetrics,
-    style: androidx.compose.ui.text.TextStyle,
 ) {
-    WeatherMiniGlyph(
-        kind = snapshot?.let { WeatherMath.kind(it.weatherCode) } ?: WeatherKind.Cloudy,
-        isDay = snapshot?.isDay ?: true,
-        modifier = Modifier.size(metrics.dp(Tuning.GlanceWeatherGlyphDp)),
-        color = Tuning.TextPrimary,
-    )
-    val text = when {
+    val shadow = rememberAxylShadow()
+    val tempStyle = remember(metrics, shadow) {
+        axylTextStyle(metrics, Tuning.GlancePillTempFontSizeSp, FontWeight.SemiBold, shadow)
+            .copy(lineHeight = metrics.sp(Tuning.GlancePillTempLineHeightSp))
+    }
+    val dewStyle = remember(metrics, shadow) {
+        axylTextStyle(metrics, Tuning.GlancePillDewFontSizeSp, FontWeight.Medium, shadow)
+            .copy(
+                color = Tuning.TelemetryTeal.copy(alpha = 0.96f),
+                lineHeight = metrics.sp(Tuning.GlancePillDewLineHeightSp),
+                letterSpacing = metrics.sp(0.2f),
+            )
+    }
+    val kind = snapshot?.let { WeatherMath.kind(it.weatherCode) } ?: WeatherKind.Cloudy
+    val isDay = snapshot?.isDay ?: true
+    val glyphColor = when {
+        snapshot == null -> Tuning.TextPrimary.copy(alpha = 0.72f)
+        kind == WeatherKind.Clear || kind == WeatherKind.Storm -> Tuning.TelemetryAmber
+        else -> Tuning.TextPrimary
+    }
+    val tempText = when {
         snapshot != null -> WeatherMath.formatTemperature(snapshot.temperatureC, settings.weatherUnit)
         state.loading -> "…"
         else -> "—"
     }
-    Text(text = text, style = style, maxLines = 1, softWrap = false)
+    val dewC = snapshot?.dewPointC
+    val dewText = dewC?.let {
+        "DP ${WeatherMath.formatShortTemperature(it, settings.weatherUnit)}"
+    }
+    val spoken = buildString {
+        append("Weather ")
+        append(tempText)
+        if (snapshot != null) append(", ${WeatherMath.describe(snapshot.weatherCode)}")
+        if (dewC != null) {
+            val unit = settings.weatherUnit.symbol
+            append(", dew point ${WeatherMath.convert(dewC, settings.weatherUnit)}$unit")
+        }
+        if (state.loading) append(", updating")
+    }
+    val shape = RoundedCornerShape(metrics.dp(Tuning.GlancePillCornerDp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(shape)
+            .background(Tuning.GlancePillBackground)
+            .border(
+                width = metrics.dp(Tuning.GlancePillStrokeDp),
+                color = Tuning.GlancePillStroke,
+                shape = shape,
+            )
+            .padding(
+                horizontal = metrics.dp(Tuning.GlancePillHorizontalPaddingDp),
+                vertical = metrics.dp(Tuning.GlancePillVerticalPaddingDp),
+            )
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
+    ) {
+        WeatherMiniGlyph(
+            kind = kind,
+            isDay = isDay,
+            modifier = Modifier.size(metrics.dp(Tuning.GlancePillGlyphDp)),
+            color = glyphColor,
+        )
+        Spacer(Modifier.width(metrics.dp(Tuning.GlancePillItemGapDp)))
+        Column(verticalArrangement = Arrangement.Center) {
+            Text(text = tempText, style = tempStyle, maxLines = 1, softWrap = false)
+            if (dewText != null) {
+                Spacer(Modifier.height(metrics.dp(Tuning.GlancePillDewGapDp)))
+                Text(text = dewText, style = dewStyle, maxLines = 1, softWrap = false)
+            }
+        }
+    }
 }
 
 @Composable
 private fun BatteryBadge(percent: Int, metrics: HomeMetrics, style: androidx.compose.ui.text.TextStyle) {
-    BatteryMiniGlyph(
-        percent = percent,
-        modifier = Modifier.size(metrics.dp(Tuning.GlanceBatteryGlyphDp)),
-        color = Tuning.TextPrimary,
-    )
-    Text(text = "$percent%", style = style, maxLines = 1, softWrap = false)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(metrics.dp(Tuning.GlanceBatteryGlyphGapDp)),
+    ) {
+        BatteryMiniGlyph(
+            percent = percent,
+            modifier = Modifier.size(metrics.dp(Tuning.GlanceBatteryGlyphDp)),
+            color = Tuning.TextPrimary,
+        )
+        Text(text = "$percent%", style = style, maxLines = 1, softWrap = false)
+    }
 }
 
 @Composable

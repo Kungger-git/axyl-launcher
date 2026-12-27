@@ -24,6 +24,8 @@ data class WeatherSnapshot(
     val fetchedAtMillis: Long,
     val hourly: List<HourlyForecast> = emptyList(),
     val daily: List<DailyForecast> = emptyList(),
+    val dewPointC: Double? = null,
+    val humidityPercent: Int? = null,
 )
 
 /** One Open-Meteo hourly point (timezone-local wall time resolved to epoch millis). */
@@ -40,6 +42,8 @@ data class DailyForecast(
     val highC: Double,
     val lowC: Double,
     val weatherCode: Int,
+    val sunriseMillis: Long? = null,
+    val sunsetMillis: Long? = null,
 )
 
 data class WeatherUiState(
@@ -128,7 +132,12 @@ object WeatherMath {
                 isDay = current.optInt("is_day", 1) != 0,
                 fetchedAtMillis = nowMillis,
                 hourly = parseHourly(root.optJSONObject("hourly"), zone),
-                daily = parseDaily(root.optJSONObject("daily")),
+                daily = parseDaily(root.optJSONObject("daily"), zone),
+                dewPointC = current.optDouble("dew_point_2m").takeIf { it.isFinite() },
+                humidityPercent = current.optDouble("relative_humidity_2m")
+                    .takeIf { it.isFinite() }
+                    ?.roundToInt()
+                    ?.coerceIn(0, 100),
             )
         } catch (_: Exception) {
             null
@@ -170,13 +179,15 @@ object WeatherMath {
         }
     }
 
-    private fun parseDaily(obj: JSONObject?): List<DailyForecast> {
+    private fun parseDaily(obj: JSONObject?, zone: ZoneId): List<DailyForecast> {
         if (obj == null) return emptyList()
         return try {
             val times = obj.optJSONArray("time") ?: return emptyList()
             val highs = obj.optJSONArray("temperature_2m_max") ?: return emptyList()
             val lows = obj.optJSONArray("temperature_2m_min") ?: return emptyList()
             val codes = obj.optJSONArray("weather_code")
+            val sunrises = obj.optJSONArray("sunrise")
+            val sunsets = obj.optJSONArray("sunset")
             val count = minOf(times.length(), highs.length(), lows.length())
             val result = ArrayList<DailyForecast>(count)
             for (i in 0 until count) {
@@ -194,12 +205,38 @@ object WeatherMath {
                     highC = high,
                     lowC = low,
                     weatherCode = codes?.optInt(i, 0) ?: 0,
+                    sunriseMillis = parseLocalMillis(sunrises, i, zone),
+                    sunsetMillis = parseLocalMillis(sunsets, i, zone),
                 )
             }
             result.sortedBy { it.epochDay }
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    private fun parseLocalMillis(array: org.json.JSONArray?, index: Int, zone: ZoneId): Long? {
+        if (array == null || index >= array.length()) return null
+        val text = array.optString(index, "")
+        if (text.isBlank()) return null
+        return try {
+            LocalDateTime.parse(text, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Today's daily forecast in the device timezone, or null when unavailable. */
+    fun today(
+        daily: List<DailyForecast>,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): DailyForecast? {
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate().toEpochDay()
+        return daily.firstOrNull { it.epochDay == today }
     }
 
     /**

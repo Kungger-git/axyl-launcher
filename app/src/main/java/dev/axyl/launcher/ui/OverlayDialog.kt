@@ -26,16 +26,29 @@ internal fun AxylModalDialog(
     onDismissRequest: () -> Unit,
     dismissOnBackPress: Boolean,
     modifier: Modifier = Modifier,
+    scrimAlpha: Float? = null,
     content: @Composable () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
+    val baseProperties = DialogProperties(
+        dismissOnBackPress = dismissOnBackPress,
+        dismissOnClickOutside = false,
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+    )
+    val properties = if (scrimAlpha != null) {
+        DialogProperties(
             dismissOnBackPress = dismissOnBackPress,
             dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
-        ),
+            scrimAlpha = scrimAlpha,
+        )
+    } else {
+        baseProperties
+    }
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = properties,
     ) {
         val focusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) {
@@ -58,4 +71,20 @@ internal fun AxylModalDialog(
             content()
         }
     }
+}
+
+/** Same full-window modal host with a fully transparent window scrim for the live clock picker. */
+@Composable
+internal fun AxylTransparentModalDialog(
+    paneTitle: String,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    AxylModalDialog(
+        paneTitle = paneTitle,
+        onDismissRequest = onDismissRequest,
+        dismissOnBackPress = true,
+        scrimAlpha = 0f,
+        content = content,
+    )
 }

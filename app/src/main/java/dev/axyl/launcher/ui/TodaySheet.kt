@@ -47,11 +47,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.alarm.AlarmMath
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarMath
 import dev.axyl.launcher.data.LauncherSettings
+import dev.axyl.launcher.ui.clock.LocalClockRuntime
 import dev.axyl.launcher.weather.DailyForecast
 import dev.axyl.launcher.weather.HourlyForecast
 import dev.axyl.launcher.weather.WeatherMath
@@ -74,11 +76,11 @@ fun TodaySheet(
     calendarEvents: List<CalendarEvent>,
     calendarAccessGranted: Boolean,
     nextAlarmMillis: Long?,
-    nowMillis: Long,
-    system24Hour: Boolean,
     actions: HomeActions,
     onDismiss: () -> Unit,
 ) {
+    val runtime = LocalClockRuntime.current
+    val time by runtime.timeSource.state.collectAsStateWithLifecycle()
     AxylModalDialog(
         paneTitle = "Today",
         onDismissRequest = onDismiss,
@@ -92,8 +94,8 @@ fun TodaySheet(
             calendarEvents = calendarEvents,
             calendarAccessGranted = calendarAccessGranted,
             nextAlarmMillis = nextAlarmMillis,
-            nowMillis = nowMillis,
-            system24Hour = system24Hour,
+            nowMillis = time.nowMillis,
+            system24Hour = time.is24Hour,
             actions = actions,
             onDismiss = onDismiss,
         )
@@ -391,10 +393,11 @@ private fun NextAlarmCard(
     metrics: HomeMetrics,
     accent: Color,
 ) {
+    val clockPreferences by LocalClockRuntime.current.preferences.collectAsStateWithLifecycle()
     val alarm = AlarmMath.format(
         triggerMillis = triggerMillis,
         nowMillis = nowMillis,
-        hourFormat = settings.clockHourFormat,
+        hourFormat = clockPreferences.hourFormat,
         system24Hour = system24Hour,
     )
     Row(
@@ -664,6 +667,7 @@ private fun HourlyStrip(
     system24Hour: Boolean,
     metrics: HomeMetrics,
 ) {
+    val clockPreferences by LocalClockRuntime.current.preferences.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -681,7 +685,7 @@ private fun HourlyStrip(
                 Text(
                     text = WeatherMath.hourLabel(
                         timeMillis = hour.timeMillis,
-                        hourFormat = settings.clockHourFormat,
+                        hourFormat = clockPreferences.hourFormat,
                         system24Hour = system24Hour,
                     ),
                     style = customTextStyle(
@@ -908,11 +912,12 @@ private fun AgendaEventRow(
     metrics: HomeMetrics,
     accent: Color,
 ) {
+    val clockPreferences by LocalClockRuntime.current.preferences.collectAsStateWithLifecycle()
     val dotColor = event.color?.let { Color(it.toLong() or 0xFF000000L) } ?: accent
     val time = CalendarMath.timeOfDay(
         beginMillis = event.beginMillis,
         allDay = event.allDay,
-        hourFormat = settings.clockHourFormat,
+        hourFormat = clockPreferences.hourFormat,
         system24Hour = system24Hour,
     )
     Row(

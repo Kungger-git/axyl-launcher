@@ -9,6 +9,9 @@ import dev.axyl.launcher.calendar.CalendarMath
 import dev.axyl.launcher.data.CustomizationRules
 import dev.axyl.launcher.data.IconRenderRules
 import dev.axyl.launcher.data.IconShape
+import dev.axyl.launcher.data.ClockHourFormat
+import dev.axyl.launcher.data.ClockPreferences
+import dev.axyl.launcher.data.ClockStyleIds
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.data.SettingsBackup
 import org.json.JSONObject
@@ -113,7 +116,6 @@ class TierBTest {
             favoritesSeeded = true,
             rolePrompted = true,
             calendarShowEvents = false,
-            calendarShowDate = false,
             weatherEnabled = true,
             mediaPlayerEnabled = true,
             showNotificationDots = true,
@@ -125,27 +127,39 @@ class TierBTest {
             renameOverrides = mapOf("com.b/.Main#u=10" to "Work Chat"),
             hiddenApps = setOf("com.c/.Main"),
         )
-        val encoded = SettingsBackup.encode(original)
+        val clock = ClockPreferences(
+            styleId = ClockStyleIds.EDITORIAL,
+            hourFormat = ClockHourFormat.Hour12,
+            showDate = false,
+            sizeScale = 1.1f,
+            alignment = dev.axyl.launcher.data.ClockAlignment.Center,
+        )
+        val encoded = SettingsBackup.encode(original, clock)
         assertFalse(encoded.contains("pinnedWidgetIds"))
         assertFalse(encoded.contains("22"))
         val decoded = SettingsBackup.decode(encoded)
         assertNotNull(decoded)
         decoded!!
-        assertEquals(original.favorites, decoded.favorites)
-        assertEquals(false, decoded.calendarShowEvents)
-        assertEquals(false, decoded.calendarShowDate)
-        assertEquals(true, decoded.weatherEnabled)
-        assertEquals(true, decoded.mediaPlayerEnabled)
-        assertEquals(true, decoded.showNotificationDots)
-        assertEquals(IconShape.Squircle, decoded.iconShape)
-        assertEquals(true, decoded.tintedIcons)
-        assertEquals(true, decoded.doubleTapToLock)
-        assertEquals(true, decoded.lockHiddenApps)
-        assertEquals(original.renameOverrides, decoded.renameOverrides)
-        assertEquals(original.hiddenApps, decoded.hiddenApps)
-        assertTrue(decoded.pinnedWidgetIds.isEmpty())
-        assertTrue(decoded.favoritesSeeded)
-        assertTrue(decoded.rolePrompted)
+        val launcher = decoded.launcher
+        assertEquals(original.favorites, launcher.favorites)
+        assertEquals(false, launcher.calendarShowEvents)
+        assertEquals(true, launcher.weatherEnabled)
+        assertEquals(true, launcher.mediaPlayerEnabled)
+        assertEquals(true, launcher.showNotificationDots)
+        assertEquals(IconShape.Squircle, launcher.iconShape)
+        assertEquals(true, launcher.tintedIcons)
+        assertEquals(true, launcher.doubleTapToLock)
+        assertEquals(true, launcher.lockHiddenApps)
+        assertEquals(original.renameOverrides, launcher.renameOverrides)
+        assertEquals(original.hiddenApps, launcher.hiddenApps)
+        assertTrue(launcher.pinnedWidgetIds.isEmpty())
+        assertTrue(launcher.favoritesSeeded)
+        assertTrue(launcher.rolePrompted)
+        assertEquals(ClockStyleIds.EDITORIAL, decoded.clock.styleId)
+        assertEquals(ClockHourFormat.Hour12, decoded.clock.hourFormat)
+        assertEquals(false, decoded.clock.showDate)
+        assertEquals(1.1f, decoded.clock.sizeScale, 0f)
+        assertEquals(dev.axyl.launcher.data.ClockAlignment.Center, decoded.clock.alignment)
     }
 
     @Test
@@ -164,12 +178,15 @@ class TierBTest {
         val decoded = SettingsBackup.decode(legacy)
         assertNotNull(decoded)
         decoded!!
-        assertEquals(false, decoded.showNotificationDots)
-        assertEquals(IconShape.System, decoded.iconShape)
-        assertEquals(false, decoded.tintedIcons)
-        assertEquals(false, decoded.doubleTapToLock)
-        assertEquals(false, decoded.lockHiddenApps)
-        assertEquals(listOf("com.android.chrome/.Main"), decoded.favorites)
+        assertEquals(false, decoded.launcher.showNotificationDots)
+        assertEquals(IconShape.System, decoded.launcher.iconShape)
+        assertEquals(false, decoded.launcher.tintedIcons)
+        assertEquals(false, decoded.launcher.doubleTapToLock)
+        assertEquals(false, decoded.launcher.lockHiddenApps)
+        assertEquals(listOf("com.android.chrome/.Main"), decoded.launcher.favorites)
+        assertEquals(ClockStyleIds.TERMINAL, decoded.clock.styleId)
+        assertEquals(ClockHourFormat.System, decoded.clock.hourFormat)
+        assertEquals(true, decoded.clock.showDate)
     }
 
     @Test
@@ -181,14 +198,18 @@ class TierBTest {
             .put("showNotificationDots", true)
             .put("doubleTapToLock", true)
             .put("lockHiddenApps", true)
+            .put("clockStyle", "classic")
+            .put("clockSizeScale", 99.0)
         val decoded = SettingsBackup.decode(json.toString())
         assertNotNull(decoded)
         decoded!!
-        assertEquals(IconShape.System, decoded.iconShape)
-        assertEquals(false, decoded.tintedIcons)
-        assertEquals(true, decoded.showNotificationDots)
-        assertEquals(true, decoded.doubleTapToLock)
-        assertEquals(true, decoded.lockHiddenApps)
+        assertEquals(IconShape.System, decoded.launcher.iconShape)
+        assertEquals(false, decoded.launcher.tintedIcons)
+        assertEquals(true, decoded.launcher.showNotificationDots)
+        assertEquals(true, decoded.launcher.doubleTapToLock)
+        assertEquals(true, decoded.launcher.lockHiddenApps)
+        assertEquals(ClockStyleIds.TERMINAL, decoded.clock.styleId)
+        assertEquals(Tuning.ClockSizeMaxScale, decoded.clock.sizeScale, 0f)
 
         assertNull(SettingsBackup.decode("not json"))
         assertNull(SettingsBackup.decode(""))

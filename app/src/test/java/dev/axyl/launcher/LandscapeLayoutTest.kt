@@ -1,6 +1,7 @@
 package dev.axyl.launcher
 
 import dev.axyl.launcher.ui.EdgeInsetsDp
+import dev.axyl.launcher.ui.HomeCompanionLayout
 import dev.axyl.launcher.ui.HomeMetrics
 import dev.axyl.launcher.ui.LandscapeLayout
 import org.junit.Assert.assertEquals
@@ -93,6 +94,26 @@ class LandscapeLayoutTest {
             assertTrue(m.touchSizeDp(Tuning.WidgetsTabWidthDp) * scale >= Tuning.MinTouchDp - 0.001f)
             assertTrue(m.touchSizeDp(Tuning.WidgetsTabHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
         }
+    }
+
+    @Test
+    fun `portrait glance column shares the row without touching the clock`() {
+        val clockWidth = Tuning.ClockColumnCapWithGlanceDp
+        val glance = HomeCompanionLayout.glanceColumnWidthDp(384f, clockWidth)
+        assertEquals(140.4f, glance, 0.01f)
+        assertTrue(Tuning.ClockLeftDp + clockWidth + Tuning.CompanionColumnGapDp + glance <= 384f - Tuning.GlanceEndMarginDp + 0.01f)
+        assertTrue(clockWidth >= 150f)
+        assertFalse(HomeCompanionLayout.stackBatteryUnderWeather(glance))
+
+        // Narrower panes keep the capsule edge and stack battery under the compact pill.
+        val narrowClock = 123.4f
+        val narrowGlance = HomeCompanionLayout.glanceColumnWidthDp(320f, narrowClock)
+        assertEquals(103f, narrowGlance, 0.01f)
+        assertTrue(narrowGlance >= Tuning.GlanceMinColumnWidthDp)
+        assertTrue(HomeCompanionLayout.stackBatteryUnderWeather(narrowGlance))
+        assertTrue(HomeCompanionLayout.stackBatteryUnderWeather(glance, 1.3f))
+        assertFalse(HomeCompanionLayout.stackBatteryUnderWeather(glance, 1f))
+        assertTrue(HomeCompanionLayout.glanceColumnWidthDp(384f, 0f) <= Tuning.GlanceColumnWidthDp)
     }
 
     @Test
@@ -304,7 +325,7 @@ class LandscapeLayoutTest {
     fun `home surfaces sit in the secondary pane with 48dp targets`() {
         val g = geo()
         val search = LandscapeLayout.homeSearchBounds(g)
-        assertEquals(48f, search.width, 0.001f)
+        assertEquals(Tuning.SearchCapsuleWidthDp, search.width, 0.001f)
         assertEquals(48f, search.height, 0.001f)
         assertTrue(search.left >= g.secondaryPane.left && search.right <= g.secondaryPane.right)
         assertEquals(g.secondaryPane.left + Tuning.LandscapeSearchButtonMarginDp, search.left, 0.001f)
@@ -312,7 +333,7 @@ class LandscapeLayoutTest {
         val glance = LandscapeLayout.glanceBounds(g)
         assertTrue(glance.left >= g.secondaryPane.left)
         assertTrue(glance.right <= g.secondaryPane.right)
-        assertTrue(glance.left >= search.right)
+        assertTrue(glance.left >= search.right + 8f - 0.001f)
         assertEquals(g.secondaryPane.right, glance.right, 0.001f)
 
         val media = LandscapeLayout.mediaCardBounds(g)
@@ -342,6 +363,19 @@ class LandscapeLayoutTest {
         assertEquals(clock.height >= 48f, true)
         val noDate = LandscapeLayout.clockBounds(g, showDate = false)
         assertTrue(noDate.height >= 48f)
+    }
+
+    @Test
+    fun `narrow landscape shrinks the search capsule before it can reach the glance`() {
+        val narrow = LandscapeLayout.geometry(480f, 320f)
+        val search = LandscapeLayout.homeSearchBounds(narrow)
+        val glance = LandscapeLayout.glanceBounds(narrow)
+        assertTrue(search.width >= Tuning.LandscapeMinTouchDp)
+        assertTrue(search.height >= Tuning.LandscapeMinTouchDp)
+        assertTrue(glance.left >= search.right + 8f - 0.001f)
+        assertTrue(glance.width >= 80f)
+        assertTrue(glance.right <= narrow.secondaryPane.right + 0.001f)
+        assertEquals(narrow.secondaryPane.left + Tuning.LandscapeSearchButtonMarginDp, search.left, 0.001f)
     }
 
     @Test

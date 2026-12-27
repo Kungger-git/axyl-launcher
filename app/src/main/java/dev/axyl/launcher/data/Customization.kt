@@ -3,21 +3,6 @@ package dev.axyl.launcher.data
 import dev.axyl.launcher.Tuning
 import kotlin.math.roundToInt
 
-/** Clock presets exposed by Clock Style. */
-enum class ClockStyle(val storageKey: String, val title: String, val subtitle: String) {
-    Classic("classic", "Classic", "Refined regular weight"),
-    Bold("bold", "Bold", "Heavy strokes"),
-    Light("light", "Light", "Airy thin strokes"),
-    Wide("wide", "Wide", "Spaced semi-bold"),
-}
-
-/** 12/24-hour clock preference; System follows the device setting. */
-enum class ClockHourFormat(val storageKey: String, val title: String) {
-    System("system", "System"),
-    Hour12("12", "12-hour"),
-    Hour24("24", "24-hour"),
-}
-
 /** Bundled / platform typefaces offered by the font setting. Nunito is the reference look. */
 enum class LauncherFont(val storageKey: String, val title: String) {
     Nunito("nunito", "Nunito"),
@@ -58,9 +43,6 @@ object IconRenderRules {
 
 /** Pure persistence/validation rules shared by DataStore reads, backups and the UI. */
 object CustomizationRules {
-    fun clockStyleOrNull(raw: String?): ClockStyle? =
-        ClockStyle.entries.firstOrNull { it.storageKey == raw }
-
     fun clockHourFormatOrNull(raw: String?): ClockHourFormat? =
         ClockHourFormat.entries.firstOrNull { it.storageKey == raw }
 

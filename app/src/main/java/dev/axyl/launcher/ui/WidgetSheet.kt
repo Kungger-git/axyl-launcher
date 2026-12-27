@@ -76,7 +76,6 @@ import kotlinx.coroutines.launch
 enum class SheetPage {
     Main,
     Calendar,
-    ClockStyle,
     AddWidget,
     MoveWidget,
     EditFavorites,
@@ -115,9 +114,7 @@ fun WidgetSheet(
     iconPacks: List<IconPackInfo>,
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
-    previewTime: String,
-    nowMillis: Long,
-    system24Hour: Boolean,
+    onOpenClockPicker: () -> Unit,
     calendarAccessGranted: Boolean,
     weatherLocationGranted: Boolean,
     mediaAccessGranted: Boolean,
@@ -368,6 +365,7 @@ fun WidgetSheet(
                         mediaAccessGranted = mediaAccessGranted,
                         actions = actions,
                         onOpenPage = ::openPage,
+                        onOpenClockPicker = onOpenClockPicker,
                     )
                     SheetPage.Calendar -> CalendarPage(
                         metrics = metrics,
@@ -375,14 +373,6 @@ fun WidgetSheet(
                         actions = actions,
                         accessGranted = calendarAccessGranted,
                         events = calendarEvents,
-                        nowMillis = nowMillis,
-                        system24Hour = system24Hour,
-                    )
-                    SheetPage.ClockStyle -> ClockStylePage(
-                        metrics = metrics,
-                        settings = settings,
-                        previewTime = previewTime,
-                        actions = actions,
                     )
                     SheetPage.EditFavorites -> FavoritesEditorPage(
                         metrics = metrics,
@@ -548,7 +538,6 @@ private fun SheetHeader(
 private fun sheetPageTitle(page: SheetPage): String = when (page) {
     SheetPage.Main -> "Widget"
     SheetPage.Calendar -> "Calendar"
-    SheetPage.ClockStyle -> "Clock Style"
     SheetPage.AddWidget -> "Add Custom Widget"
     SheetPage.MoveWidget -> "Move Widget"
     SheetPage.EditFavorites -> "Edit Favorites"
@@ -566,6 +555,7 @@ private fun MainPage(
     mediaAccessGranted: Boolean,
     actions: HomeActions,
     onOpenPage: (SheetPage) -> Unit,
+    onOpenClockPicker: () -> Unit,
 ) {
     if (metrics.landscape) {
         Row(
@@ -580,6 +570,7 @@ private fun MainPage(
                     weatherLocationGranted = weatherLocationGranted,
                     actions = actions,
                     onOpenPage = onOpenPage,
+                    onOpenClockPicker = onOpenClockPicker,
                 )
             }
             Spacer(Modifier.width(metrics.dp(12f)))
@@ -605,6 +596,7 @@ private fun MainPage(
                 weatherLocationGranted = weatherLocationGranted,
                 actions = actions,
                 onOpenPage = onOpenPage,
+                onOpenClockPicker = onOpenClockPicker,
             )
             MainSecondaryCards(
                 metrics = metrics,
@@ -624,19 +616,15 @@ private fun MainPrimaryCards(
     weatherLocationGranted: Boolean,
     actions: HomeActions,
     onOpenPage: (SheetPage) -> Unit,
+    onOpenClockPicker: () -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
-    val calendarSubtitle = when {
-        settings.calendarShowEvents && settings.calendarShowDate -> "Show upcoming events, Show date"
-        settings.calendarShowEvents -> "Show upcoming events"
-        settings.calendarShowDate -> "Show date"
-        else -> "Off"
-    }
+    val calendarSubtitle = if (settings.calendarShowEvents) "Show upcoming events" else "Off"
     SheetChevronRow(
         title = "Clock Style",
         metrics = metrics,
         icon = { ClockGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
-        onClick = { onOpenPage(SheetPage.ClockStyle) },
+        onClick = onOpenClockPicker,
     )
     CardSpacer(metrics)
     SheetChevronRow(

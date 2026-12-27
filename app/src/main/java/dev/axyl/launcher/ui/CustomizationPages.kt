@@ -76,7 +76,6 @@ import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.IconPackInfo
 import dev.axyl.launcher.data.ClockHourFormat
-import dev.axyl.launcher.data.ClockStyle
 import dev.axyl.launcher.data.CustomizationRules
 import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherFont
@@ -198,181 +197,6 @@ internal fun SettingsEmptyCard(
 @Composable
 internal fun SettingsCardGap(metrics: HomeMetrics) {
     Spacer(Modifier.height(metrics.dp(Tuning.SheetCardVerticalGapDp)))
-}
-
-// ------------------------------------------------------------------ clock style page
-
-@Composable
-internal fun ClockStylePage(
-    metrics: HomeMetrics,
-    settings: LauncherSettings,
-    previewTime: String,
-    actions: HomeActions,
-) {
-    val accent = Color(settings.accentColorArgb)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(metrics.dp(Tuning.ClockPreviewHeightDp))
-                .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
-                .background(Tuning.SheetCard)
-                .padding(horizontal = metrics.dp(Tuning.ClockPreviewHorizontalPaddingDp)),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            ClockSampleText(
-                text = previewTime,
-                style = settings.clockStyle,
-                metrics = metrics,
-                color = Tuning.SheetText,
-                fontSizeSp = Tuning.ClockPreviewFontSizeSp,
-            )
-        }
-        Spacer(Modifier.height(metrics.dp(Tuning.SheetSubpageNoteGapDp)))
-        SettingsNote("Pick a clock style for the Home clock. Changes apply immediately.", metrics)
-
-        SettingsSectionLabel("CLOCK STYLE", metrics)
-        ClockStyle.entries.forEachIndexed { index, style ->
-            val selected = settings.clockStyle == style
-            ClockStyleOptionRow(
-                style = style,
-                selected = selected,
-                previewTime = previewTime,
-                metrics = metrics,
-                accent = accent,
-                onClick = { actions.onClockStyleChange(style) },
-            )
-            if (index != ClockStyle.entries.lastIndex) SettingsCardGap(metrics)
-        }
-
-        SettingsSectionLabel("TIME FORMAT", metrics)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
-                .background(Tuning.SheetCard)
-                .padding(metrics.dp(12f)),
-            horizontalArrangement = Arrangement.spacedBy(metrics.dp(Tuning.SheetChipGapDp)),
-        ) {
-            ClockHourFormat.entries.forEach { format ->
-                ChoiceChip(
-                    label = format.title,
-                    selected = settings.clockHourFormat == format,
-                    accent = accent,
-                    metrics = metrics,
-                    modifier = Modifier.weight(1f),
-                    onClick = { actions.onClockHourFormatChange(format) },
-                )
-            }
-        }
-        Spacer(Modifier.height(metrics.dp(10f)))
-        SettingsNote(
-            "System follows the device 12/24-hour setting. 12-hour hides the leading zero; both formats omit AM/PM.",
-            metrics,
-        )
-        Spacer(Modifier.height(metrics.dp(Tuning.SheetGroupGapDp)))
-    }
-}
-
-@Composable
-private fun ClockStyleOptionRow(
-    style: ClockStyle,
-    selected: Boolean,
-    previewTime: String,
-    metrics: HomeMetrics,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp))
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(metrics.dp(metrics.touchSizeDp(Tuning.SheetStyleRowHeightDp)))
-            .clip(shape)
-            .background(Tuning.SheetCard)
-            .then(
-                if (selected) {
-                    Modifier.border(metrics.dp(Tuning.SheetSelectedBorderDp), accent, shape)
-                } else {
-                    Modifier
-                },
-            )
-            .selectable(
-                selected = selected,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(start = metrics.dp(16f), end = metrics.dp(12f)),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = style.title,
-                style = customTextStyle(
-                    metrics = metrics,
-                    fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
-                    weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
-                    lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
-                ),
-                maxLines = 1,
-            )
-            Text(
-                text = style.subtitle,
-                style = customTextStyle(
-                    metrics = metrics,
-                    fontSizeSp = Tuning.SheetNoteFontSizeSp,
-                    weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
-                    lineHeightSp = Tuning.SheetNoteLineHeightSp,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(metrics.dp(Tuning.SheetStyleTextGapDp)))
-        ClockSampleText(
-            text = previewTime,
-            style = style,
-            metrics = metrics,
-            color = Tuning.SheetText,
-            fontSizeSp = Tuning.ClockRowPreviewFontSizeSp,
-        )
-        Spacer(Modifier.width(metrics.dp(Tuning.SheetStyleTextGapDp)))
-        SelectionMark(selected = selected, accent = accent, metrics = metrics)
-    }
-}
-
-@Composable
-private fun ClockSampleText(
-    text: String,
-    style: ClockStyle,
-    metrics: HomeMetrics,
-    color: Color,
-    fontSizeSp: Float,
-) {
-    val spec = clockStyleSpec(style)
-    val ratio = fontSizeSp / spec.fontSizeSp
-    Text(
-        text = text,
-        style = TextStyle(
-            color = color,
-            fontFamily = metrics.fontFamily,
-            fontSize = metrics.sp(fontSizeSp),
-            fontWeight = spec.weight,
-            letterSpacing = metrics.sp(spec.letterSpacingSp * ratio),
-            platformStyle = PlatformTextStyle(includeFontPadding = false),
-        ),
-        maxLines = 1,
-        softWrap = false,
-    )
 }
 
 @Composable
@@ -1238,7 +1062,7 @@ private fun SliderSettingCard(
 }
 
 @Composable
-private fun AxylSlider(
+internal fun AxylSlider(
     label: String,
     valueText: String,
     value: Float,

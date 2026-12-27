@@ -10,12 +10,14 @@ import org.json.JSONObject
 object SettingsBackup {
     const val VERSION = 1
 
-    fun encode(settings: LauncherSettings): String {
+    data class Restored(val launcher: LauncherSettings, val clock: ClockPreferences)
+
+    fun encode(settings: LauncherSettings, clock: ClockPreferences = ClockPreferences()): String {
         val root = JSONObject()
         root.put("version", VERSION)
         root.put("favorites", JSONArray(settings.favorites))
         root.put("calendarShowEvents", settings.calendarShowEvents)
-        root.put("calendarShowDate", settings.calendarShowDate)
+        root.put("calendarShowDate", clock.showDate)
         root.put("weatherEnabled", settings.weatherEnabled)
         root.put("weatherUnit", settings.weatherUnit.storageKey)
         root.put("mediaPlayerEnabled", settings.mediaPlayerEnabled)
@@ -26,8 +28,10 @@ object SettingsBackup {
         root.put("renames", renames)
         root.put("hiddenApps", JSONArray(settings.hiddenApps.toList().sorted()))
 
-        root.put("clockStyle", settings.clockStyle.storageKey)
-        root.put("clockHourFormat", settings.clockHourFormat.storageKey)
+        root.put("clockStyle", clock.styleId)
+        root.put("clockHourFormat", clock.hourFormat.storageKey)
+        root.put("clockSizeScale", clock.sizeScale.toDouble())
+        root.put("clockAlignment", clock.alignment.storageKey)
         root.put("iconSizeDp", settings.iconSizeDp.toDouble())
         root.put("rowSpacingDp", settings.rowSpacingDp.toDouble())
         root.put("labelSizeSp", settings.labelSizeSp.toDouble())
@@ -46,7 +50,7 @@ object SettingsBackup {
         return root.toString(2)
     }
 
-    fun decode(raw: String): LauncherSettings? {
+    fun decode(raw: String): Restored? {
         return try {
             val root = JSONObject(raw)
             if (root.optInt("version", VERSION) > VERSION) return null
@@ -95,15 +99,12 @@ object SettingsBackup {
                 favoritesSeeded = true,
                 rolePrompted = true,
                 calendarShowEvents = bool("calendarShowEvents", d.calendarShowEvents),
-                calendarShowDate = bool("calendarShowDate", d.calendarShowDate),
                 weatherEnabled = bool("weatherEnabled", d.weatherEnabled),
                 weatherUnit = CustomizationRules.temperatureUnitOrNull(string("weatherUnit", "")) ?: d.weatherUnit,
                 mediaPlayerEnabled = bool("mediaPlayerEnabled", d.mediaPlayerEnabled),
                 batteryPercentageEnabled = bool("batteryPercentageEnabled", d.batteryPercentageEnabled),
                 renameOverrides = renames,
                 hiddenApps = hidden,
-                clockStyle = CustomizationRules.clockStyleOrNull(string("clockStyle", "")) ?: d.clockStyle,
-                clockHourFormat = CustomizationRules.clockHourFormatOrNull(string("clockHourFormat", "")) ?: d.clockHourFormat,
                 iconSizeDp = float("iconSizeDp", d.iconSizeDp),
                 rowSpacingDp = float("rowSpacingDp", d.rowSpacingDp),
                 labelSizeSp = float("labelSizeSp", d.labelSizeSp),
@@ -120,7 +121,17 @@ object SettingsBackup {
                 doubleTapToLock = bool("doubleTapToLock", d.doubleTapToLock),
                 lockHiddenApps = bool("lockHiddenApps", d.lockHiddenApps),
             )
-            CustomizationRules.sanitize(decoded)
+            val defaults = ClockPreferences()
+            val clock = ClockPreferenceRules.sanitize(
+                ClockPreferences(
+                    styleId = ClockPreferenceRules.styleIdOrNull(string("clockStyle", "")) ?: defaults.styleId,
+                    hourFormat = CustomizationRules.clockHourFormatOrNull(string("clockHourFormat", "")) ?: defaults.hourFormat,
+                    showDate = bool("calendarShowDate", defaults.showDate),
+                    sizeScale = float("clockSizeScale", defaults.sizeScale),
+                    alignment = ClockPreferenceRules.alignmentOrNull(string("clockAlignment", "")) ?: defaults.alignment,
+                ),
+            )
+            Restored(CustomizationRules.sanitize(decoded), clock)
         } catch (_: Exception) {
             null
         }

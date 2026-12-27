@@ -32,6 +32,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +54,8 @@ import dev.axyl.launcher.apps.LauncherIndex
 import dev.axyl.launcher.apps.ProfileHandles
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarEvents
+import dev.axyl.launcher.clock.ClockTimeSource
+import dev.axyl.launcher.data.ClockPreferences
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.data.SettingsBackup
 import dev.axyl.launcher.data.SettingsRepository
@@ -62,12 +65,19 @@ import dev.axyl.launcher.notifications.NotificationCenter
 import dev.axyl.launcher.ui.HomeActions
 import dev.axyl.launcher.ui.HomeScreen
 import dev.axyl.launcher.ui.AxylTheme
+import dev.axyl.launcher.ui.clock.ClockRuntime
+import dev.axyl.launcher.ui.clock.ClockRuntimeSync
+import dev.axyl.launcher.ui.clock.LocalClockRuntime
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressLaunch
 import dev.axyl.launcher.weather.WeatherMath
 import dev.axyl.launcher.weather.WeatherRepository
 import dev.axyl.launcher.widgets.WidgetHostManager
 import dev.axyl.launcher.widgets.WidgetProviderOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -78,6 +88,7 @@ import kotlinx.coroutines.withContext
  */
 class MainActivity : ComponentActivity() {
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var clockSource: ClockTimeSource
     private lateinit var appRepository: AppRepository
     private lateinit var roleLauncher: ActivityResultLauncher<Intent>
 
@@ -92,7 +103,6 @@ class MainActivity : ComponentActivity() {
     private var pendingReconfigureId: Int? = null
     private var pendingHiddenAppsOpen: (() -> Unit)? = null
 
-    private val clockRefresh = mutableStateOf(0)
     private val homeReset = mutableStateOf(0)
     private val resumeTick = mutableStateOf(0)
     private val widgetRevision = mutableStateOf(0)
@@ -133,6 +143,7 @@ class MainActivity : ComponentActivity() {
         configureTransparentWindow()
 
         settingsRepository = SettingsRepository(applicationContext)
+        clockSource = ClockTimeSource(applicationContext)
         appRepository = AppRepository(applicationContext)
         widgetHost = WidgetHostManager(applicationContext)
         roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -181,12 +192,18 @@ class MainActivity : ComponentActivity() {
         refreshClock()
 
         setContent {
+            val clockPreferences = remember { MutableStateFlow(ClockPreferences()) }
+            LaunchedEffect(Unit) {
+                settingsRepository.clockPreferences.collect { clockPreferences.value = it }
+            }
+            val clockRuntime = remember { ClockRuntime(clockSource, clockPreferences) }
+            CompositionLocalProvider(LocalClockRuntime provides clockRuntime) {
+            ClockRuntimeSync(clockRuntime)
             AxylTheme {
                 val context = LocalContext.current
                 val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
                 val rawIndex by appRepository.index.collectAsStateWithLifecycle()
                 val iconVersion by appRepository.iconVersion.collectAsStateWithLifecycle()
-                val clockKey by clockRefresh
                 val resumeKey by resumeTick
                 val permissionRev by permissionRevision
                 val widgetRev by widgetRevision
@@ -196,13 +213,6 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
 
                 val sheetSettings = settings ?: LauncherSettings()
-                val clock = remember(clockKey, resumeKey, sheetSettings.clockHourFormat) {
-                    ClockFormatter.now(context, sheetSettings.clockHourFormat)
-                }
-                val nowMillis = remember(clockKey, resumeKey) { System.currentTimeMillis() }
-                val system24Hour = remember(clockKey, resumeKey, sheetSettings.clockHourFormat) {
-                    ClockFormatter.is24Hour(context, sheetSettings.clockHourFormat)
-                }
                 val locationGranted = remember(permissionRev, resumeKey) { hasLocationPermission() }
                 val calendarGranted = remember(permissionRev, resumeKey) {
                     checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -350,10 +360,11 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.CreateDocument("application/json"),
                 ) { uri ->
                     if (uri != null) {
-                        val payload = SettingsBackup.encode(sheetSettings)
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
                                 try {
+                                    val clock = settingsRepository.clockPreferences.first()
+                                    val payload = SettingsBackup.encode(sheetSettings, clock)
                                     context.contentResolver.openOutputStream(uri)?.use { out ->
                                         out.write(payload.toByteArray(Charsets.UTF_8))
                                         out.flush()
@@ -389,7 +400,7 @@ class MainActivity : ComponentActivity() {
                             if (decoded == null) {
                                 Toast.makeText(context, "Couldn't import settings", Toast.LENGTH_SHORT).show()
                             } else {
-                                settingsRepository.importSettings(decoded)
+                                settingsRepository.importSettings(decoded.launcher, decoded.clock)
                                 Toast.makeText(context, "Settings imported", Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -499,11 +510,17 @@ class MainActivity : ComponentActivity() {
                     onUnhideApp = { key ->
                         scope.launch { settingsRepository.unhideApp(key) }
                     },
-                    onClockStyleChange = { style ->
-                        scope.launch { settingsRepository.setClockStyle(style) }
+                    onClockStyleChange = { styleId ->
+                        scope.launch { settingsRepository.setClockStyle(styleId) }
                     },
                     onClockHourFormatChange = { format ->
                         scope.launch { settingsRepository.setClockHourFormat(format) }
+                    },
+                    onClockSizeChange = { value ->
+                        scope.launch { settingsRepository.setClockSizeScale(value) }
+                    },
+                    onClockAlignmentChange = { alignment ->
+                        scope.launch { settingsRepository.setClockAlignment(alignment) }
                     },
                     onIconSizeChange = { value ->
                         scope.launch { settingsRepository.setIconSizeDp(value) }
@@ -616,6 +633,7 @@ class MainActivity : ComponentActivity() {
                     onOpenSetting = { action -> openSetting(action) },
                     onWebSearch = { query -> openWebSearch(query) },
                     onLaunch = ::launchApp,
+                    onLaunchWithBounds = ::launchAppFromAnchor,
                     onAppInfo = ::openAppInfo,
                     onUninstall = ::uninstallApp,
                 )
@@ -646,7 +664,6 @@ class MainActivity : ComponentActivity() {
                     hiddenAppList = hiddenApps,
                     iconVersion = iconVersion,
                     iconFor = appRepository::icon,
-                    clock = clock,
                     resetSignal = homeReset.value,
                     settings = sheetSettings,
                     iconPacks = iconPacks,
@@ -657,8 +674,6 @@ class MainActivity : ComponentActivity() {
                     pinnedWidgets = pinnedWidgets,
                     widgetHost = widgetHost,
                     widgetProviders = widgetProviders,
-                    nowMillis = nowMillis,
-                    system24Hour = system24Hour,
                     calendarAccessGranted = calendarGranted,
                     weatherLocationGranted = locationGranted,
                     mediaAccessGranted = mediaAccessGranted,
@@ -671,6 +686,7 @@ class MainActivity : ComponentActivity() {
                     actions = actions,
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
             }
         }
     }
@@ -783,7 +799,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshClock() {
-        clockRefresh.value += 1
+        if (::clockSource.isInitialized) clockSource.refresh()
         nextAlarmMillis.value = readNextAlarm()
     }
 
@@ -818,6 +834,39 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             appRepository.refresh()
             Toast.makeText(this, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Row tap launch with an ActivityOptions clip-reveal (or scale-up) from the row bounds.
+     * Falls back to plain options and then to the legacy launch for secondary/cross-profile
+     * or OEM-restricted targets so a transition choice can never block opening the app.
+     */
+    private fun launchAppFromAnchor(entry: AppEntry, anchor: PressAnchor?) {
+        val launcherApps = getSystemService(LauncherApps::class.java)
+        val user = resolveUserFor(entry)
+        if (launcherApps == null || user == null) {
+            launchApp(entry)
+            return
+        }
+        val component = ComponentName(entry.packageName, entry.className)
+        val sourceBounds = anchor?.let { PressLaunch.toAndroidRect(it.rowBounds) }
+        val options = anchor?.let {
+            PressLaunch.activityOptions(this, PressLaunch.toAndroidRect(it.rowBounds))?.toBundle()
+        }
+        try {
+            launcherApps.startMainActivity(component, user, sourceBounds, options)
+        } catch (_: Exception) {
+            try {
+                launcherApps.startMainActivity(component, user, sourceBounds, null)
+            } catch (_: Exception) {
+                try {
+                    launcherApps.startMainActivity(component, user, null, null)
+                } catch (_: Exception) {
+                    appRepository.refresh()
+                    Toast.makeText(this, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -999,6 +1048,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        clockSource.start()
         widgetHost.start()
         if (!batteryRegistered) {
             registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)
@@ -1006,11 +1056,6 @@ class MainActivity : ComponentActivity() {
         }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
-                addAction(Intent.ACTION_TIME_TICK)
-                addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED)
-                addAction(Intent.ACTION_DATE_CHANGED)
-                addAction(Intent.ACTION_LOCALE_CHANGED)
                 addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             }
             registerReceiver(timeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -1036,6 +1081,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        clockSource.stop()
         widgetHost.stop()
         if (batteryRegistered) {
             unregisterReceiver(batteryReceiver)

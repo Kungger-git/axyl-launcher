@@ -3,8 +3,6 @@ package dev.axyl.launcher.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,9 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,11 +36,17 @@ import androidx.compose.ui.unit.dp
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.notifications.NotificationRules
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressSheetController
+import dev.axyl.launcher.ui.press.pressAndHold
+import dev.axyl.launcher.ui.press.rememberPressRowState
 
 /**
  * The one row style shared by Home favorites, every letter/launcher section and mirrored
  * left-handed mode: a rounded app icon anchored 49 dp from the leading edge, a gap that keeps
- * labels at x = 110 dp, and a single-line label. Long-press opens the app menu. Optional
+ * labels at x = 110 dp, and a single-line label. Tap and 400 ms press-and-hold come from
+ * [pressAndHold]: the highlight pill blooms from the touch x, hold progress deepens it and
+ * shrinks the icon slightly, and the long press opens the shared action sheet. Optional
  * notification badge and secondary-profile badge extend the same row.
  */
 @Composable
@@ -54,9 +57,10 @@ fun AppRow(
     labelFontSizeSp: Float,
     labelMaxWidthDp: Float,
     labelOffsetYDp: Float,
-    onLaunch: (AppEntry) -> Unit,
+    pressController: PressSheetController,
+    onTap: (AppEntry, PressAnchor) -> Unit,
+    onLongPress: (AppEntry, PressAnchor) -> Unit,
     modifier: Modifier = Modifier,
-    onLongPress: ((AppEntry) -> Unit)? = null,
     iconsMasked: Boolean = false,
     notificationCount: Int? = null,
     accent: Color = Color(Tuning.DefaultAccentArgb),
@@ -70,7 +74,7 @@ fun AppRow(
             shadow = shadow,
         ).copy(textAlign = if (metrics.mirrored) TextAlign.End else TextAlign.Start)
     }
-    val interactionSource = remember { MutableInteractionSource() }
+    val pressState = rememberPressRowState()
     val iconSize = metrics.dp(metrics.iconSizeDp)
     val rowPitchDp = metrics.effectiveRowSpacingDp
     val rowLeadingDp = if (metrics.landscape) Tuning.LandscapeListRowLeftDp else Tuning.FavoritesLeftDp
@@ -94,7 +98,16 @@ fun AppRow(
     }
     val iconSlot: @Composable () -> Unit = {
         Box(contentAlignment = Alignment.Center) {
-            AppIcon(bitmap = icon, size = iconSize, masked = iconsMasked)
+            AppIcon(
+                bitmap = icon,
+                size = iconSize,
+                masked = iconsMasked,
+                modifier = Modifier.graphicsLayer {
+                    val s = pressState.iconScale
+                    scaleX = s
+                    scaleY = s
+                },
+            )
             if (entry.isSecondaryProfile) {
                 ProfileBadge(
                     entry = entry,
@@ -118,17 +131,21 @@ fun AppRow(
         }
     }
 
+    val pressModifier = Modifier.pressAndHold(
+        key = entry.key,
+        controller = pressController,
+        onTap = { anchor -> onTap(entry, anchor) },
+        onLongPress = { anchor -> onLongPress(entry, anchor) },
+        state = pressState,
+        nudgeDirection = if (metrics.mirrored) -1f else 1f,
+        onClickLabel = onClickLabel,
+        onLongClickLabel = "App options for ${entry.label}",
+    )
     Box(
         modifier
             .fillMaxWidth()
             .height(metrics.dp(rowPitchDp))
-            .pointerInput(Unit) {
-                // Observe touches across the full row so background double-tap/swipe gestures
-                // never fire from the empty label area beside a favorite or list row.
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent()
-                }
-            },
+            .then(pressModifier),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -138,16 +155,7 @@ fun AppRow(
                     start = if (metrics.mirrored) 0.dp else metrics.dp(rowLeadingDp),
                     end = if (metrics.mirrored) metrics.dp(rowLeadingDp) else 0.dp,
                 )
-                .height(metrics.dp(rowPitchDp))
-                .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = onClickLabel,
-                    onLongClickLabel = if (onLongPress != null) "App options for ${entry.label}" else null,
-                    onLongClick = onLongPress?.let { callback -> { callback(entry) } },
-                    onClick = { onLaunch(entry) },
-                ),
+                .height(metrics.dp(rowPitchDp)),
         ) {
             if (metrics.mirrored) {
                 badge()

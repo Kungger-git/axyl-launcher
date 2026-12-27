@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressSheetController
 
 @Composable
 fun FavoritesList(
@@ -19,8 +21,9 @@ fun FavoritesList(
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     metrics: HomeMetrics,
-    onLaunch: (AppEntry) -> Unit,
-    onLongPress: (AppEntry) -> Unit,
+    pressController: PressSheetController,
+    onLaunch: (AppEntry, PressAnchor) -> Unit,
+    onLongPress: (AppEntry, PressAnchor) -> Unit,
     modifier: Modifier = Modifier,
     iconsMasked: Boolean = false,
     notificationCounts: Map<String, Int> = emptyMap(),
@@ -40,7 +43,8 @@ fun FavoritesList(
                         labelFontSizeSp = metrics.labelSizeSp,
                         labelMaxWidthDp = Tuning.FavoriteLabelMaxWidthDp,
                         labelOffsetYDp = Tuning.FavoriteLabelOffsetYDp,
-                        onLaunch = onLaunch,
+                        pressController = pressController,
+                        onTap = onLaunch,
                         onLongPress = onLongPress,
                         iconsMasked = iconsMasked,
                         notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
@@ -86,7 +90,8 @@ fun FavoritesList(
                         labelFontSizeSp = metrics.labelSizeSp,
                         labelMaxWidthDp = grid.labelMaxWidthDp,
                         labelOffsetYDp = Tuning.FavoriteLabelOffsetYDp,
-                        onLaunch = onLaunch,
+                        pressController = pressController,
+                        onTap = onLaunch,
                         onLongPress = onLongPress,
                         iconsMasked = iconsMasked,
                         notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },

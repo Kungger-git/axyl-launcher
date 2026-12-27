@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import dev.axyl.launcher.Tuning
+import kotlin.math.min
 import dev.axyl.launcher.data.LauncherFont
 
 /**
@@ -92,6 +93,26 @@ data class HomeMetrics(
             (Tuning.GroupLabelLeftDp - Tuning.FavoritesLeftDp - iconSizeDp)
                 .coerceAtLeast(Tuning.MinIconLabelGapDp)
         }
+}
+
+/** Pure portrait companion geometry shared by the clock column and glance cluster. */
+object HomeCompanionLayout {
+    /** Width available to the glance cluster when it sits beside the clock on portrait Home. */
+    fun glanceColumnWidthDp(windowWidthDp: Float, clockColumnWidthDp: Float): Float {
+        val available = windowWidthDp -
+            Tuning.ClockLeftDp -
+            clockColumnWidthDp -
+            Tuning.CompanionColumnGapDp -
+            Tuning.GlanceEndMarginDp
+        return min(Tuning.GlanceColumnWidthDp, available.coerceAtLeast(Tuning.GlanceMinColumnWidthDp))
+    }
+
+    /**
+     * Narrow portrait panes and enlarged system font scales stack battery under the weather pill
+     * so both stay inside the fixed glance column instead of clipping the temperature/dew point.
+     */
+    fun stackBatteryUnderWeather(columnWidthDp: Float, fontScale: Float = 1f): Boolean =
+        columnWidthDp < Tuning.GlancePillSameRowMinWidthDp || fontScale > Tuning.GlanceStackFontScaleThreshold
 }
 
 fun LauncherFont.toFontFamily(): FontFamily = when (this) {

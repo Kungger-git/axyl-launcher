@@ -318,19 +318,27 @@ object LandscapeLayout {
 
     fun searchButtonSizeDp(): Float = max(Tuning.SearchButtonSizeDp, Tuning.LandscapeMinTouchDp)
 
+    /** Search + system capsule widens on normal panes and shrinks before it can crowd the glance. */
+    fun homeSearchWidthDp(geometry: LandscapeGeometry): Float {
+        val pane = geometry.secondaryPane
+        val keepGlanceAndGap = pane.width - Tuning.LandscapeSearchButtonMarginDp - 88f
+        return min(Tuning.SearchCapsuleWidthDp, keepGlanceAndGap.coerceAtLeast(Tuning.LandscapeMinTouchDp))
+    }
+
     fun homeSearchBounds(geometry: LandscapeGeometry): BoundsDp {
         val pane = geometry.secondaryPane
-        val size = searchButtonSizeDp()
+        val width = homeSearchWidthDp(geometry)
+        val height = searchButtonSizeDp()
         val left = if (geometry.mirrored) {
-            pane.right - Tuning.LandscapeSearchButtonMarginDp - size
+            pane.right - Tuning.LandscapeSearchButtonMarginDp - width
         } else {
             pane.left + Tuning.LandscapeSearchButtonMarginDp
         }
         return BoundsDp(
             left = left,
             top = pane.top + Tuning.LandscapeSearchButtonTopDp,
-            right = left + size,
-            bottom = pane.top + Tuning.LandscapeSearchButtonTopDp + size,
+            right = left + width,
+            bottom = pane.top + Tuning.LandscapeSearchButtonTopDp + height,
         )
     }
 
