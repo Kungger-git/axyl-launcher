@@ -20,7 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import dev.axyl.launcher.EmberPalette
+import dev.axyl.launcher.Tuning
+import dev.axyl.launcher.ui.contentColorOn
 
 /**
  * Every measurable value for the tap / press-and-hold interaction lives here: geometry, colors,
@@ -44,7 +48,7 @@ object PressMotionSpec {
     const val RowPressedScale = 0.97f
     const val HeldIconScale = 0.90f
 
-    val PillColor = Color(0xFFDADCE8)
+    val PillColor = Tuning.DefaultAccentColor
     const val PillRestAlpha = 0.78f
     const val PillHeldAlpha = 0.94f
 
@@ -52,6 +56,8 @@ object PressMotionSpec {
     const val TapLaunchDelayMs = 100L
     const val MinPillVisibleMs = 100L
     const val HoldProgressStartMs = 120L
+    // Fallback motion budget when no platform ViewConfiguration is available; rows read the
+    // system ViewConfiguration.getLongPressTimeout() at gesture time.
     const val LongPressThresholdMs = 400L
 
     // ------------------------------------------------------------------ sheet geometry
@@ -102,18 +108,26 @@ object PressMotionSpec {
     const val DismissVelocityDpPerSec = 900f
     const val WallpaperZoomEpsilon = 0.004f
 
-    val ScrimColor = Color(0xFF000000)
-    val SheetColor = Color(0xFF01031A)
-    val ActionRowColor = Color(0xFF071131)
-    val ActionRowHighlightColor = Color(0xFF15245F)
-    val ActionIconBackground = Color(0xFFB8C4FF)
-    val ActionIconGlyph = Color(0xFF0A1030)
-    val SheetTitleColor = Color(0xFFFFFFFF)
-    val SheetLabelColor = Color(0xFFF3F5FF)
-    val SheetTrailingColor = Color(0xFFB9BFE0)
-    val HeaderChipColor = Color(0xFF071131)
-    val HeaderIconBackground = Color(0xFF16265A)
-    val InfoButtonColor = Color(0xFF071131)
+    // Sheet palette follows the Ember semantic tokens; the accent-tinted highlights and icon
+    // circles derive from the selected launcher accent (Ember by default).
+    val ScrimColor = EmberPalette.Bg
+    val SheetColor = Tuning.SheetBackground
+    val ActionRowColor = Tuning.SheetCard
+    val ActionRowHighlightColor = Tuning.SheetChipIdle
+    val ActionIconBackground = Tuning.DefaultAccentColor
+    val ActionIconGlyph = contentColorOn(Tuning.DefaultAccentColor)
+    val SheetTitleColor = Tuning.SheetText
+    val SheetLabelColor = Tuning.SheetText
+    val SheetTrailingColor = Tuning.SheetTextSecondary
+    val HeaderChipColor = Tuning.SheetCard
+    val HeaderIconBackground = Tuning.SheetChipIdle
+    val InfoButtonColor = Tuning.SheetChipIdle
+    const val ActionRowHighlightAccentFraction = 0.22f
+
+    fun actionRowHighlightColor(accent: Color): Color =
+        lerp(ActionRowColor, accent, ActionRowHighlightAccentFraction)
+
+    fun actionIconGlyphColor(accent: Color): Color = contentColorOn(accent)
 
     // ------------------------------------------------------------------ reduced motion
     const val ReducedMotionFadeMs = 90
@@ -134,7 +148,7 @@ object PressMotionSpec {
     const val RowReleaseDamping = 0.90f
     const val RowReleaseStiffness = 1200f
 
-    // Hold progress builds from 120 ms to the 400 ms threshold.
+    // Hold progress builds from 120 ms to the system long-press timeout.
     const val HoldProgressDamping = 1.0f
     const val HoldProgressStiffness = 320f
     const val HoldSettleDamping = 0.90f

@@ -93,23 +93,6 @@ class TelemetryTest {
     }
 
     @Test
-    fun `search capsule label and description reflect real state only`() {
-        assertEquals("64%", SystemStatusMath.capsuleLabel(64, true))
-        assertEquals("100%", SystemStatusMath.capsuleLabel(150, false))
-        assertEquals("ON", SystemStatusMath.capsuleLabel(null, true))
-        assertEquals("OFF", SystemStatusMath.capsuleLabel(null, false))
-        assertEquals("—", SystemStatusMath.capsuleLabel(null, null))
-
-        val online = SystemStatus(networkOnline = true)
-        assertEquals("Search, online, battery 64 percent", SystemStatusMath.capsuleDescription(online, 64))
-        assertEquals("Search, online", SystemStatusMath.capsuleDescription(online, null))
-        assertEquals("Search, offline", SystemStatusMath.capsuleDescription(SystemStatus(networkOnline = false), null))
-        assertEquals("Search, network unknown", SystemStatusMath.capsuleDescription(SystemStatus(), null))
-        assertEquals("online", SystemStatusMath.networkDescription(true))
-        assertEquals("offline", SystemStatusMath.networkDescription(false))
-    }
-
-    @Test
     fun `orbital split and readout tokens keep the hollow dial and subtle plates`() {
         val preferences = dev.axyl.launcher.data.ClockPreferences(
             styleId = dev.axyl.launcher.data.ClockStyleIds.ORBITAL,

@@ -17,11 +17,10 @@ enum class PressSheetRelease { Dismiss, Restore }
  *        pill stays >= 100 ms from down, app launch begins at max(release, down + 100 ms)
  *   Pressing --move > touch slop--> Cancelled:
  *        pill/scale spring back, no haptic, no launch (list scrolling wins)
- *   Pressing --t >= 400 ms--> Holding (threshold haptic, sheet opens, finger stays captured)
- *   Holding --move--> Holding (finger position drives action highlight + light ticks)
- *   Holding --up over action--> run action, dismiss sheet, pill fades with sheet
- *   Holding --up elsewhere--> sheet stays open, pill stays behind it, later dismiss fades pill
- *   SheetOpen --drag/down/back--> dismiss: sheet slides ~300 ms, scrim/pill fade together
+ *   Pressing --t >= system long-press timeout--> Holding (threshold haptic, sheet opens)
+ *   Holding --move/lift--> Consume the originating pointer events until all pointers are up;
+ *        never highlight, activate or dismiss anything in the sheet
+ *   SheetOpen --new down on a sheet item--> Normal tap runs the action; sheet drag/back dismiss
  *   Any state --pointer cancel--> Cancelled (no haptic, no launch)
  */
 object PressMath {
@@ -47,9 +46,12 @@ object PressMath {
         return left to right
     }
 
-    /** 0 at 120 ms, linear to 1 at 400 ms. */
-    fun holdProgress(elapsedMs: Long): Float {
-        val span = (PressMotionSpec.LongPressThresholdMs - PressMotionSpec.HoldProgressStartMs)
+    /** 0 at 120 ms, linear to 1 at [thresholdMs] (defaults to the 400 ms motion budget). */
+    fun holdProgress(
+        elapsedMs: Long,
+        thresholdMs: Long = PressMotionSpec.LongPressThresholdMs,
+    ): Float {
+        val span = (thresholdMs - PressMotionSpec.HoldProgressStartMs)
             .coerceAtLeast(1L).toFloat()
         return ((elapsedMs - PressMotionSpec.HoldProgressStartMs) / span).coerceIn(0f, 1f)
     }

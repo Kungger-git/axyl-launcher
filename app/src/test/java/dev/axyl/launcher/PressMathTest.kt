@@ -157,6 +157,38 @@ class PressMathTest {
     }
 
     @Test
+    fun `sheet uses the ember palette instead of the legacy blue sheet`() {
+        assertEquals(dev.axyl.launcher.EmberPalette.Bg, PressMotionSpec.ScrimColor)
+        assertEquals(dev.axyl.launcher.Tuning.SheetBackground, PressMotionSpec.SheetColor)
+        assertEquals(dev.axyl.launcher.Tuning.SheetCard, PressMotionSpec.ActionRowColor)
+        assertEquals(dev.axyl.launcher.Tuning.SheetText, PressMotionSpec.SheetTitleColor)
+        assertEquals(dev.axyl.launcher.Tuning.SheetTextSecondary, PressMotionSpec.SheetTrailingColor)
+        assertEquals(dev.axyl.launcher.Tuning.DefaultAccentColor, PressMotionSpec.ActionIconBackground)
+        assertEquals(dev.axyl.launcher.Tuning.DefaultAccentColor, PressMotionSpec.PillColor)
+        assertEquals(
+            dev.axyl.launcher.EmberPalette.Bg,
+            PressMotionSpec.ActionIconGlyph,
+        )
+    }
+
+    @Test
+    fun `accented sheet colors derive from the selected accent`() {
+        val custom = androidx.compose.ui.graphics.Color(0xFF5C9CF5)
+        assertEquals(
+            PressMotionSpec.actionRowHighlightColor(custom),
+            androidx.compose.ui.graphics.lerp(
+                PressMotionSpec.ActionRowColor,
+                custom,
+                PressMotionSpec.ActionRowHighlightAccentFraction,
+            ),
+        )
+        assertEquals(
+            dev.axyl.launcher.ui.contentColorOn(custom),
+            PressMotionSpec.actionIconGlyphColor(custom),
+        )
+    }
+
+    @Test
     fun `action rows stagger 25 ms apart starting at zero`() {
         assertEquals(0L, PressMath.actionRevealDelayMs(0))
         assertEquals(25L, PressMath.actionRevealDelayMs(1))

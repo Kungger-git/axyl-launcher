@@ -3,7 +3,7 @@ package dev.axyl.launcher.ui.press
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 
-/** Icon drawn inside the periwinkle action circle and in the header. */
+/** Icon drawn inside the accent action circle and in the header. */
 enum class PressGlyph {
     Star,
     Folder,

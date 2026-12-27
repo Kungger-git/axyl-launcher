@@ -1018,20 +1018,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAppInfo(entry: AppEntry) {
-        try {
-            if (entry.isSecondaryProfile) {
-                val launcherApps = getSystemService(LauncherApps::class.java)
-                val user = resolveUserFor(entry)
-                if (launcherApps != null && user != null) {
-                    launcherApps.startAppDetailsActivity(
-                        ComponentName(entry.packageName, entry.className),
-                        user,
-                        null,
-                        null,
-                    )
-                    return
-                }
+        // LauncherApps is the launcher-safe path for every profile (including the owner);
+        // fall back to the Settings intent for OEM builds that restrict it.
+        val launcherApps = getSystemService(LauncherApps::class.java)
+        val user = resolveUserFor(entry) ?: if (!entry.isSecondaryProfile) Process.myUserHandle() else null
+        if (launcherApps != null && user != null) {
+            try {
+                launcherApps.startAppDetailsActivity(
+                    ComponentName(entry.packageName, entry.className),
+                    user,
+                    null,
+                    null,
+                )
+                return
+            } catch (_: Exception) {
+                // Fall through to the system Settings intent.
             }
+        }
+        try {
             val intent = Intent(
                 AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.fromParts("package", entry.packageName, null),

@@ -44,7 +44,7 @@ import dev.axyl.launcher.ui.press.rememberPressRowState
 /**
  * The one row style shared by Home favorites, every letter/launcher section and mirrored
  * left-handed mode: a rounded app icon anchored 49 dp from the leading edge, a gap that keeps
- * labels at x = 110 dp, and a single-line label. Tap and 400 ms press-and-hold come from
+ * labels at x = 110 dp, and a single-line label. Tap and system-timeout press-and-hold come from
  * [pressAndHold]: the highlight pill blooms from the touch x, hold progress deepens it and
  * shrinks the icon slightly, and the long press opens the shared action sheet. Optional
  * notification badge and secondary-profile badge extend the same row.
@@ -140,6 +140,7 @@ fun AppRow(
         nudgeDirection = if (metrics.mirrored) -1f else 1f,
         onClickLabel = onClickLabel,
         onLongClickLabel = "App options for ${entry.label}",
+        accent = accent,
     )
     Box(
         modifier

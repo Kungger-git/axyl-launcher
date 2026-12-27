@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,17 +49,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -80,6 +76,9 @@ import dev.axyl.launcher.data.CustomizationRules
 import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherFont
 import dev.axyl.launcher.data.LauncherSettings
+import dev.axyl.launcher.ui.press.PressSheetController
+import dev.axyl.launcher.ui.press.pressAndHold
+import dev.axyl.launcher.ui.press.rememberPressRowState
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -885,7 +884,8 @@ private fun HomeEditorRow(
     val rowPitch = rowHeight + Tuning.FavoriteEditorRowGapDp
     val rowShape = RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp))
     val removeInteraction = remember { MutableInteractionSource() }
-    val haptics = LocalHapticFeedback.current
+    val editorPressController = remember { PressSheetController() }
+    val pressState = rememberPressRowState()
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnMoveUp by rememberUpdatedState(onMoveUp)
     val currentOnMoveDown by rememberUpdatedState(onMoveDown)
@@ -912,14 +912,15 @@ private fun HomeEditorRow(
         }
     }
     val longPressModifier = if (onLongPress != null) {
-        Modifier.pointerInput(itemKey) {
-            detectTapGestures(
-                onLongPress = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    currentOnLongPress?.invoke()
-                },
-            )
-        }
+        Modifier.pressAndHold(
+            key = itemKey,
+            controller = editorPressController,
+            onTap = null,
+            onLongPress = { currentOnLongPress?.invoke() },
+            state = pressState,
+            onLongClickLabel = longClickLabel,
+            accent = accent,
+        )
     } else {
         Modifier
     }
@@ -948,12 +949,6 @@ private fun HomeEditorRow(
                     .then(longPressModifier)
                     .semantics(mergeDescendants = true) {
                         stateDescription = "Item ${position + 1} of $total"
-                        if (longClickLabel != null) {
-                            onLongClick(label = longClickLabel) {
-                                currentOnLongPress?.invoke()
-                                true
-                            }
-                        }
                         customActions = moveActions
                     }
                     .padding(

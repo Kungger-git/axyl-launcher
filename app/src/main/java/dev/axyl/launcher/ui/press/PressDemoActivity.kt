@@ -55,8 +55,8 @@ import androidx.compose.ui.unit.sp
  * It owns its own [PressSheetController] and uses the same [Modifier.pressAndHold],
  * [PressActionSheetHost], [pressDepth], [PressDepthEffects] and [PressLaunch] helpers as the
  * launcher. Tapping a row launches [PressDemoTargetActivity] with ActivityOptions clip-reveal
- * from the row bounds; holding opens the staggered action sheet, and holding through the rise
- * lets the same finger slide onto a row to highlight and release to run it.
+ * from the row bounds; holding opens the staggered action sheet, and the finger that opened
+ * the sheet is consumed until lifted so it never selects a sheet action.
  */
 class PressDemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -180,8 +180,8 @@ private fun PressDemoScreen() {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Tap to launch with a row clip-reveal. Hold 400 ms for the action sheet, " +
-                        "then keep the finger down and slide onto an action to highlight it.",
+                    text = "Tap to launch with a row clip-reveal. Hold past the system long-press timeout " +
+                        "for the action sheet; lift, then tap an action normally.",
                     color = Color(0xFFB8C2E6),
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
@@ -197,7 +197,7 @@ private fun PressDemoScreen() {
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "Pill: 50 × 254 dp at 44 dp inset · bloom from touch x · hold 120→400 ms",
+                    text = "Pill: 50 × 254 dp at 44 dp inset · bloom from touch x · hold to system timeout",
                     color = Color(0xFF8A96BE),
                     fontSize = 12.sp,
                 )

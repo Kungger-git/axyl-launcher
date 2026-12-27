@@ -40,27 +40,6 @@ object SystemStatusMath {
         value?.takeIf { it.isFinite() && it >= 0f }?.let { String.format(Locale.US, "%.2f", it) }
 
     fun formatMemory(value: Int?): String? = value?.coerceIn(0, 100)?.let { "RAM $it%" }
-
-    fun networkDescription(online: Boolean?): String = when (online) {
-        true -> "online"
-        false -> "offline"
-        null -> "network unknown"
-    }
-
-    /** Short right-hand readout inside the compact search capsule; real value or an em dash. */
-    fun capsuleLabel(batteryPercent: Int?, online: Boolean?): String = when {
-        batteryPercent != null -> "${batteryPercent.coerceIn(0, 100)}%"
-        online == true -> "ON"
-        online == false -> "OFF"
-        else -> "—"
-    }
-
-    /** Spoken description for the whole capsule button. */
-    fun capsuleDescription(status: SystemStatus, batteryPercent: Int?): String = buildString {
-        append("Search, ")
-        append(networkDescription(status.networkOnline))
-        if (batteryPercent != null) append(", battery ${batteryPercent.coerceIn(0, 100)} percent")
-    }
 }
 
 /** Polls real device readings while composition lives; starts with unknown fields, never fake values. */

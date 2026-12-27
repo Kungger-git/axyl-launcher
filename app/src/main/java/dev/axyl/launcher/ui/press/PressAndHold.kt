@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -95,13 +96,13 @@ class PressRowState internal constructor() {
         }
     }
 
-    internal fun startHoldProgress(scope: CoroutineScope): Job = scope.launch {
-        delay(PressMotionSpec.HoldProgressStartMs)
+    internal fun startHoldProgress(scope: CoroutineScope, thresholdMs: Long): Job = scope.launch {
+        val startMs = PressMotionSpec.HoldProgressStartMs.coerceAtMost(thresholdMs.coerceAtLeast(0L))
+        if (startMs > 0L) delay(startMs)
         holdProgress.animateTo(
             targetValue = 1f,
             animationSpec = tween(
-                durationMillis = (PressMotionSpec.LongPressThresholdMs -
-                    PressMotionSpec.HoldProgressStartMs).toInt(),
+                durationMillis = (thresholdMs - startMs).coerceAtLeast(1L).toInt(),
                 easing = LinearEasing,
             ),
         )
@@ -134,7 +135,7 @@ class PressRowState internal constructor() {
         scope.launch { fadePill(reduced) }
     }
 
-    /** Finger lifted after the sheet opened but while the sheet stays open: keep pill visible. */
+    /** Originating gesture finished while the sheet stays open: keep the pill visible. */
     internal fun releaseHeldFinger(scope: CoroutineScope) {
         scope.launch {
             pressScale.animateTo(1f, PressMotionSpec.rowReleaseSpring())
@@ -181,24 +182,26 @@ fun rememberPressRowState(): PressRowState = remember { PressRowState() }
  *
  *  - light per-row press scale (stiff spring) and 6 dp nudge,
  *  - a 50 dp highlight pill drawn behind the row that blooms from the touch x (60% -> 100%),
- *  - hold progress from 120 ms to 400 ms that deepens the pill and shrinks the icon,
- *  - light tick on tap, stronger confirm at the 400 ms threshold, nothing on cancel,
- *  - touch-slop cancel before 400 ms so scrolling never launches or opens the sheet,
+ *  - hold progress from 120 ms to the system long-press timeout that deepens the pill and shrinks
+ *    the icon,
+ *  - light tick on tap, stronger confirm at the long-press threshold, nothing on cancel,
+ *  - touch-slop cancel before the threshold so scrolling never launches or opens the sheet,
  *  - quick taps keep the pill visible for >= 100 ms and launch at max(release, down + 100 ms),
- *  - after threshold the sheet opens and the still-held finger drives action highlighting via
- *    [controller]; releasing over an action runs it, releasing elsewhere leaves the sheet open,
+ *  - after the threshold the sheet opens and the originating gesture is consumed until all
+ *    pointers are up, so it never highlights, activates or dismisses anything in the sheet,
  *  - launches are guarded so rapid taps cannot start two apps,
  *  - reduced motion replaces geometry springs with a single short fade.
  *
  * [onTap] and [onLongPress] receive a [PressAnchor] with the row's window bounds so callers can
- * build ActivityOptions from the exact row rectangle. The modifier is independent of any demo
- * screen; [PressActionSheetHost] consumes the same [controller].
+ * build ActivityOptions from the exact row rectangle. Pass a null [onTap] for rows that only
+ * need the shared long-press gesture (like the Home editors). The modifier is independent of any
+ * demo screen; [PressActionSheetHost] consumes the same [controller].
  */
 @Composable
 fun Modifier.pressAndHold(
     key: Any,
     controller: PressSheetController,
-    onTap: (PressAnchor) -> Unit,
+    onTap: ((PressAnchor) -> Unit)? = null,
     onLongPress: (PressAnchor) -> Unit,
     state: PressRowState = rememberPressRowState(),
     enabled: Boolean = true,
@@ -206,6 +209,7 @@ fun Modifier.pressAndHold(
     nudgeDirection: Float = 1f,
     onClickLabel: String? = null,
     onLongClickLabel: String? = null,
+    accent: Color = PressMotionSpec.PillColor,
 ): Modifier {
     if (!enabled) {
         return this.semantics {
@@ -236,15 +240,18 @@ fun Modifier.pressAndHold(
         }
         .semantics(mergeDescendants = true) {
             role = Role.Button
-            onClick(label = onClickLabel) {
-                val bounds = boundsState.value
-                val anchor = PressAnchor(bounds, bounds.center, 0.5f)
-                if (controller.tryBeginLaunch(0L, PressMotionSpec.LaunchGuardCooldownMs)) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    currentOnTap(anchor)
-                    true
-                } else {
-                    false
+            if (onTap != null) {
+                onClick(label = onClickLabel) {
+                    val tap = currentOnTap ?: return@onClick false
+                    val bounds = boundsState.value
+                    val anchor = PressAnchor(bounds, bounds.center, 0.5f)
+                    if (controller.tryBeginLaunch(0L, PressMotionSpec.LaunchGuardCooldownMs)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        tap(anchor)
+                        true
+                    } else {
+                        false
+                    }
                 }
             }
             onLongClick(label = onLongClickLabel) {
@@ -283,17 +290,11 @@ fun Modifier.pressAndHold(
             )
             val top = (size.height - height) * 0.5f
             drawRoundRect(
-                color = PressMotionSpec.PillColor.copy(alpha = alpha.coerceIn(0f, 1f)),
+                color = accent.copy(alpha = alpha.coerceIn(0f, 1f)),
                 topLeft = Offset(left, top),
                 size = Size(right - left, height),
                 cornerRadius = CornerRadius(PressMotionSpec.PillCornerDp.dp.toPx()),
             )
-        }
-        .graphicsLayer {
-            val s = state.scale
-            scaleX = s
-            scaleY = s
-            translationX = state.nudgeFraction * PressMotionSpec.RowNudgeDp.dp.toPx() * nudgeDirection
         }
         .pointerInput(key, controller, state) {
             awaitEachGesture {
@@ -301,6 +302,8 @@ fun Modifier.pressAndHold(
                 if (!controller.tryBeginPress(token)) return@awaitEachGesture
                 val startTime = down.uptimeMillis
                 val startPosition = down.position
+                val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis.toLong()
+                    .coerceAtLeast(1L)
                 val startGlobal = originState.value + startPosition
                 val slop = viewConfiguration.touchSlop
                 state.touchX.floatValue = startPosition.x
@@ -313,61 +316,68 @@ fun Modifier.pressAndHold(
                 var holdJob: Job? = null
                 var thresholdJob: Job? = null
 
+                fun fireLongPress() {
+                    if (thresholdFired || cancelled || !controller.isPressOwner(token)) return
+                    thresholdFired = true
+                    controller.markHeld(token)
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    state.holdReachedThreshold(scope)
+                    val anchor = PressAnchor(
+                        rowBounds = boundsState.value,
+                        touchWindow = currentGlobal,
+                        touchFractionX = (state.touchX.floatValue /
+                            size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                    )
+                    currentOnLongPress(anchor)
+                    if (controller.open) {
+                        sheetOpened = true
+                    } else {
+                        controller.cancelHeld(token)
+                    }
+                }
+
                 try {
                     state.pressIn(scope, currentReduced)
-                    holdJob = state.startHoldProgress(scope)
+                    holdJob = state.startHoldProgress(scope, longPressTimeoutMs)
                     thresholdJob = scope.launch {
-                        delay(PressMotionSpec.LongPressThresholdMs)
-                        if (!cancelled && controller.isPressOwner(token)) {
-                            thresholdFired = true
-                            controller.markHeld(token)
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            state.holdReachedThreshold(scope)
-                            val anchor = PressAnchor(
-                                rowBounds = boundsState.value,
-                                touchWindow = currentGlobal,
-                                touchFractionX = (state.touchX.floatValue /
-                                    size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                            )
-                            currentOnLongPress(anchor)
-                            if (controller.open) {
-                                sheetOpened = true
-                                controller.updateFinger(currentGlobal)
-                            } else {
-                                controller.cancelHeld(token)
-                            }
-                        }
+                        delay(longPressTimeoutMs)
+                        fireLongPress()
                     }
                     while (true) {
                         val event = awaitPointerEvent()
+                        if (sheetOpened) {
+                            // The touch that opened the sheet is dead: consume every change
+                            // (moves and lifts, all pointers) until the entire gesture is over.
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) {
+                                released = true
+                                break
+                            }
+                            continue
+                        }
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             released = true
                             releaseTime = change.uptimeMillis
                             currentGlobal = originState.value + change.position
-                            if (sheetOpened && controller.open) {
-                                // Apply the lift position before deciding which action runs.
-                                controller.updateFinger(currentGlobal)
+                            // The timer job can lose a main-looper race to a lift right at the
+                            // timeout. If the finger was held past the system timeout, resolve the
+                            // long press here so it never falls through as a tap launch.
+                            if (!thresholdFired &&
+                                releaseTime - startTime >= longPressTimeoutMs
+                            ) {
+                                fireLongPress()
                             }
                             change.consume()
                             break
                         }
                         if (change.positionChanged()) {
                             currentGlobal = originState.value + change.position
-                            if (sheetOpened) {
-                                if (controller.open) {
-                                    // Keep the continuous gesture: stop the list behind the sheet
-                                    // from scrolling while the finger selects an action.
-                                    change.consume()
-                                    controller.updateFinger(currentGlobal)
-                                }
-                            } else if (!thresholdFired &&
-                                PressMath.exceedsSlop(startPosition, change.position, slop)
-                            ) {
+                            if (thresholdFired) {
+                                change.consume()
+                            } else if (PressMath.exceedsSlop(startPosition, change.position, slop)) {
                                 cancelled = true
                                 break
-                            } else if (thresholdFired) {
-                                change.consume()
                             }
                         }
                     }
@@ -389,27 +399,31 @@ fun Modifier.pressAndHold(
                         if (thresholdFired) {
                             if (sheetOpened) {
                                 state.releaseHeldFinger(scope)
-                                controller.releaseFinger()
                             } else {
                                 state.cancelVisuals(scope, currentReduced)
                             }
                         } else {
-                            val delayMs = PressMath.tapLaunchDelayMs(startTime, releaseTime)
-                            if (controller.tryBeginLaunch(delayMs, PressMotionSpec.LaunchGuardCooldownMs)) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                                state.releaseTap(scope, currentReduced, delayMs)
-                                val anchor = PressAnchor(
-                                    rowBounds = boundsState.value,
-                                    touchWindow = currentGlobal,
-                                    touchFractionX = (state.touchX.floatValue /
-                                        size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                                )
-                                scope.launch {
-                                    if (delayMs > 0) delay(delayMs)
-                                    currentOnTap(anchor)
-                                }
-                            } else {
+                            val tap = currentOnTap
+                            if (tap == null) {
                                 state.cancelVisuals(scope, currentReduced)
+                            } else {
+                                val delayMs = PressMath.tapLaunchDelayMs(startTime, releaseTime)
+                                if (controller.tryBeginLaunch(delayMs, PressMotionSpec.LaunchGuardCooldownMs)) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    state.releaseTap(scope, currentReduced, delayMs)
+                                    val anchor = PressAnchor(
+                                        rowBounds = boundsState.value,
+                                        touchWindow = currentGlobal,
+                                        touchFractionX = (state.touchX.floatValue /
+                                            size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                    )
+                                    scope.launch {
+                                        if (delayMs > 0) delay(delayMs)
+                                        tap(anchor)
+                                    }
+                                } else {
+                                    state.cancelVisuals(scope, currentReduced)
+                                }
                             }
                         }
                     } finally {
@@ -418,5 +432,11 @@ fun Modifier.pressAndHold(
                     }
                 }
             }
+        }
+        .graphicsLayer {
+            val s = state.scale
+            scaleX = s
+            scaleY = s
+            translationX = state.nudgeFraction * PressMotionSpec.RowNudgeDp.dp.toPx() * nudgeDirection
         }
 }

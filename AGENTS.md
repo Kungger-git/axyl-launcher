@@ -49,7 +49,7 @@ test-only exception) and no rewrites/migrations.
 - `notifications/` — `NotificationRules.kt` filtering/count rules; `NotificationCenter.kt`
   in-memory counts only.
 - `search/Search.kt` — app matching/ranking, calculator parser, settings shortcuts.
-- `system/SystemStatus.kt` — connectivity/battery status for the search capsule.
+- `system/SystemStatus.kt` — live connectivity and load/memory telemetry for clocks and previews.
 - `weather/` — `Weather.kt` parsing/format math; `WeatherRepository.kt` location +
   Open-Meteo request.
 - `widgets/` — `Widgets.kt` host/providers/sizing/order; `WidgetSearch.kt` filter helper.

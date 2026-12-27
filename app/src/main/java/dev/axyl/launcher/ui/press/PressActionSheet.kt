@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -55,8 +57,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -77,6 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.axyl.launcher.Tuning
 
 /**
  * Renders the action sheet whenever [PressSheetController.session] is set. Place this above the
@@ -87,15 +88,22 @@ import kotlin.math.roundToInt
 fun PressActionSheetHost(
     controller: PressSheetController,
     modifier: Modifier = Modifier,
+    accent: Color = Tuning.DefaultAccentColor,
 ) {
     val session = controller.session ?: return
-    PressActionSheet(controller = controller, session = session, modifier = modifier)
+    PressActionSheet(
+        controller = controller,
+        session = session,
+        accent = accent,
+        modifier = modifier,
+    )
 }
 
 @Composable
 private fun PressActionSheet(
     controller: PressSheetController,
     session: PressSheetSession,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -245,7 +253,6 @@ private fun PressActionSheet(
     DisposableEffect(session) {
         onDispose {
             restoreJob[0]?.cancel()
-            controller.clearActionBounds()
             controller.depthProgress.floatValue = 0f
         }
     }
@@ -426,6 +433,7 @@ private fun PressActionSheet(
                         startIndex = 0,
                         controller = controller,
                         reducedMotion = reducedMotion,
+                        accent = accent,
                     )
                     if (session.secondaryActions.isNotEmpty()) {
                         Spacer(Modifier.height(PressMotionSpec.SheetGroupGapDp.dp))
@@ -434,6 +442,7 @@ private fun PressActionSheet(
                             startIndex = primaryActions.size,
                             controller = controller,
                             reducedMotion = reducedMotion,
+                            accent = accent,
                         )
                     }
                     Spacer(
@@ -444,8 +453,6 @@ private fun PressActionSheet(
                 }
             }
         }
-
-        HighlightTicker(controller = controller, haptics = haptics, enabled = controller.open)
     }
 }
 
@@ -465,28 +472,6 @@ private fun sheetTopPx(
         PressMath.sheetTranslationPx(progressValue, sheetHeight)
     }
     return screenHeightPx - sheetHeight + translation
-}
-
-@Composable
-private fun HighlightTicker(
-    controller: PressSheetController,
-    haptics: HapticFeedback,
-    enabled: Boolean,
-) {
-    val highlighted = controller.highlightedActionId
-    var lastTicked by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(highlighted, enabled) {
-        if (!enabled) {
-            lastTicked = null
-            return@LaunchedEffect
-        }
-        if (highlighted != null && highlighted != lastTicked) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-            lastTicked = highlighted
-        } else if (highlighted == null) {
-            lastTicked = null
-        }
-    }
 }
 
 @Composable
@@ -626,6 +611,7 @@ private fun SheetGroup(
     startIndex: Int,
     controller: PressSheetController,
     reducedMotion: Boolean,
+    accent: Color,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -640,6 +626,7 @@ private fun SheetGroup(
                     last = index == actions.lastIndex,
                     controller = controller,
                     reducedMotion = reducedMotion,
+                    accent = accent,
                 )
             }
         }
@@ -654,14 +641,15 @@ private fun ActionRowItem(
     last: Boolean,
     controller: PressSheetController,
     reducedMotion: Boolean,
+    accent: Color,
 ) {
     val reveal = remember(action.id) { Animatable(0f) }
     val highlight = remember(action.id) { Animatable(0f) }
     val chevronRotation = remember(action.id) { Animatable(0f) }
     val isMore = action.id == PressActionIds.More
     val expanded = isMore && controller.moreExpanded
-    val highlighted = controller.highlightedActionId == action.id
     val interactionSource = remember(action.id) { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val outerCorner = PressMotionSpec.ActionGroupCornerDp.dp
     val innerCorner = PressMotionSpec.ActionRowInnerCornerDp.dp
     val shape = RoundedCornerShape(
@@ -680,8 +668,8 @@ private fun ActionRowItem(
             reveal.animateTo(1f, PressMotionSpec.actionRevealSpring())
         }
     }
-    LaunchedEffect(highlighted) {
-        val target = if (highlighted) 1f else 0f
+    LaunchedEffect(pressed) {
+        val target = if (pressed) 1f else 0f
         if (reducedMotion) {
             highlight.snapTo(target)
         } else {
@@ -696,17 +684,10 @@ private fun ActionRowItem(
             chevronRotation.animateTo(target, PressMotionSpec.chevronSpring())
         }
     }
-    DisposableEffect(action.id) {
-        onDispose { controller.removeActionBounds(action.id) }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(PressMotionSpec.ActionRowHeightDp.dp)
-            .onGloballyPositioned { coordinates ->
-                controller.setActionBounds(action.id, coordinates.boundsInWindow())
-            },
+            .height(PressMotionSpec.ActionRowHeightDp.dp),
     ) {
         Row(
             modifier = Modifier
@@ -722,7 +703,7 @@ private fun ActionRowItem(
                     drawRect(
                         color = lerp(
                             PressMotionSpec.ActionRowColor,
-                            PressMotionSpec.ActionRowHighlightColor,
+                            PressMotionSpec.actionRowHighlightColor(accent),
                             fraction,
                         ),
                     )
@@ -752,13 +733,13 @@ private fun ActionRowItem(
                 modifier = Modifier
                     .size(PressMotionSpec.ActionIconCircleDp.dp)
                     .clip(CircleShape)
-                    .background(PressMotionSpec.ActionIconBackground),
+                    .background(accent),
                 contentAlignment = Alignment.Center,
             ) {
                 PressGlyphIcon(
                     glyph = action.glyph,
                     modifier = Modifier.size(PressMotionSpec.ActionGlyphDp.dp),
-                    color = PressMotionSpec.ActionIconGlyph,
+                    color = PressMotionSpec.actionIconGlyphColor(accent),
                 )
             }
             Spacer(Modifier.width(PressMotionSpec.ActionIconTextGapDp.dp))

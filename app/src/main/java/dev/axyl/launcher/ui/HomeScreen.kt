@@ -826,16 +826,11 @@ fun HomeScreen(
                                     end = if (metrics.mirrored) 0.dp else metrics.dp(Tuning.SearchButtonMarginDp),
                                 )
                                 .size(
-                                    width = metrics.dp(Tuning.SearchCapsuleWidthDp),
-                                    height = metrics.dp(metrics.touchSizeDp(Tuning.SearchButtonSizeDp)),
+                                    metrics.dp(metrics.touchSizeDp(Tuning.SearchCapsuleSizeDp)),
                                 )
                         }
-                        val searchCapsuleWidthDp = searchCapsuleBounds?.width ?: Tuning.SearchCapsuleWidthDp
                         SystemSearchCapsule(
                             metrics = metrics,
-                            status = systemStatus,
-                            batteryPercent = batteryPercent,
-                            compact = searchCapsuleWidthDp < 88f,
                             onClick = { openSearch("") },
                             modifier = searchCapsuleModifier
                                 .graphicsLayer { alpha = if (clockPickerOpen) 0f else 1f },
@@ -1278,10 +1273,15 @@ fun HomeScreen(
                             iconVersion = iconVersion,
                             iconFor = iconFor,
                             initialQuery = searchQuery,
+                            pressController = pressController,
                             onDismiss = { searchOpen = false },
                             onLaunchApp = { entry ->
                                 searchOpen = false
                                 actions.onLaunch(entry)
+                            },
+                            onAppLongPress = { entry, anchor ->
+                                searchOpen = false
+                                openPressSheetFor(entry, anchor)
                             },
                             onOpenSetting = { settingAction ->
                                 searchOpen = false
@@ -1381,6 +1381,7 @@ fun HomeScreen(
             )
             PressActionSheetHost(
                 controller = pressController,
+                accent = accent,
                 modifier = Modifier.fillMaxSize(),
             )
         }

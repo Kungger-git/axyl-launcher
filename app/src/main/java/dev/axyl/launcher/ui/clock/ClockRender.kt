@@ -200,7 +200,7 @@ fun clockContentColumnWidthDp(
     val designCap = if (homePortrait) {
         val clearOfCapsule = viewport.windowWidthDp -
             Tuning.ClockLeftDp -
-            Tuning.SearchCapsuleWidthDp -
+            Tuning.ClockSearchClearanceWidthDp -
             Tuning.SearchButtonMarginDp -
             8f
         val base = min(Tuning.ClockContentMaxWidthDp, clearOfCapsule.coerceAtLeast(120f))

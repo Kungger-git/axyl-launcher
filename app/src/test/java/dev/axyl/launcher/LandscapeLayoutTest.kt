@@ -325,8 +325,8 @@ class LandscapeLayoutTest {
     fun `home surfaces sit in the secondary pane with 48dp targets`() {
         val g = geo()
         val search = LandscapeLayout.homeSearchBounds(g)
-        assertEquals(Tuning.SearchCapsuleWidthDp, search.width, 0.001f)
-        assertEquals(48f, search.height, 0.001f)
+        assertEquals(Tuning.SearchCapsuleSizeDp, search.width, 0.001f)
+        assertEquals(Tuning.SearchCapsuleSizeDp, search.height, 0.001f)
         assertTrue(search.left >= g.secondaryPane.left && search.right <= g.secondaryPane.right)
         assertEquals(g.secondaryPane.left + Tuning.LandscapeSearchButtonMarginDp, search.left, 0.001f)
 
@@ -366,10 +366,12 @@ class LandscapeLayoutTest {
     }
 
     @Test
-    fun `narrow landscape shrinks the search capsule before it can reach the glance`() {
+    fun `narrow landscape keeps the circular search target clear of the glance`() {
         val narrow = LandscapeLayout.geometry(480f, 320f)
         val search = LandscapeLayout.homeSearchBounds(narrow)
         val glance = LandscapeLayout.glanceBounds(narrow)
+        assertEquals(Tuning.SearchCapsuleSizeDp, search.width, 0.001f)
+        assertEquals(Tuning.SearchCapsuleSizeDp, search.height, 0.001f)
         assertTrue(search.width >= Tuning.LandscapeMinTouchDp)
         assertTrue(search.height >= Tuning.LandscapeMinTouchDp)
         assertTrue(glance.left >= search.right + 8f - 0.001f)

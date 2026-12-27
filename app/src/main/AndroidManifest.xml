@@ -45,6 +45,11 @@
             <action android:name="com.sonyericsson.home.action.THEME" />
             <category android:name="android.intent.category.DEFAULT" />
         </intent>
+        <!-- App info fallback for Settings on newer Android releases. -->
+        <intent>
+            <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+            <data android:scheme="package" />
+        </intent>
         <!-- Lets the widget picker see installed app widget providers. -->
         <intent>
             <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

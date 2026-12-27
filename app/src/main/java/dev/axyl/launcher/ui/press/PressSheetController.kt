@@ -26,8 +26,10 @@ data class PressAnchor(
  *  - a short launch guard so rapid taps never double-launch,
  *  - the mounted sheet session and its open/closing state,
  *  - per-frame depth progress (0..1) consumed inside graphicsLayer only (no recomposition),
- *  - continuous-gesture finger tracking and action hit testing / highlight,
  *  - the tick that tells the owning row to fade its pill when dismissal begins.
+ *
+ * The gesture that opened the sheet is consumed by its row until all pointers are up; it never
+ * drives sheet highlight or actions, so only fresh touches interact with the sheet.
  */
 class PressSheetController {
     var session by mutableStateOf<PressSheetSession?>(null)
@@ -36,20 +38,16 @@ class PressSheetController {
         private set
     var moreExpanded by mutableStateOf(false)
         private set
-    var highlightedActionId by mutableStateOf<String?>(null)
-        private set
     var pillDismissTick by mutableIntStateOf(0)
         private set
 
     /** Read only inside graphicsLayer/draw lambdas on the backdrop and sheet. */
     val depthProgress = mutableFloatStateOf(0f)
 
-    private var fingerWindow: Offset? = null
     private var activeOwner: Any? = null
     private var heldOwner: Any? = null
     private var sheetOwner: Any? = null
     private var launchGuardUntil = 0L
-    private val actionBounds = LinkedHashMap<String, Rect>()
     private val afterDismiss = mutableListOf<() -> Unit>()
 
     val isSheetMounted: Boolean
@@ -107,9 +105,6 @@ class PressSheetController {
         val owner = heldOwner ?: activeOwner ?: return false
         sheetOwner = owner
         moreExpanded = false
-        actionBounds.clear()
-        highlightedActionId = null
-        fingerWindow = null
         depthProgress.floatValue = 0f
         session = newSession
         open = true
@@ -128,8 +123,6 @@ class PressSheetController {
         }
         if (open) {
             open = false
-            fingerWindow = null
-            highlightedActionId = null
             pillDismissTick++
         }
     }
@@ -141,9 +134,6 @@ class PressSheetController {
         afterDismiss.clear()
         session = null
         moreExpanded = false
-        actionBounds.clear()
-        highlightedActionId = null
-        fingerWindow = null
         depthProgress.floatValue = 0f
         sheetOwner = null
         heldOwner = null
@@ -174,54 +164,5 @@ class PressSheetController {
         }
         val current = session ?: return
         dismiss { current.onAction(id) }
-    }
-
-    // ------------------------------------------------------------------ continuous gesture
-
-    fun updateFinger(windowPosition: Offset?) {
-        fingerWindow = windowPosition
-        recomputeHighlight()
-    }
-
-    fun setActionBounds(id: String, bounds: Rect) {
-        if (bounds.width <= 0f || bounds.height <= 0f) return
-        actionBounds[id] = bounds
-        recomputeHighlight()
-    }
-
-    fun removeActionBounds(id: String) {
-        actionBounds.remove(id)
-        recomputeHighlight()
-    }
-
-    fun clearActionBounds() {
-        actionBounds.clear()
-        recomputeHighlight()
-    }
-
-    private fun recomputeHighlight() {
-        val finger = fingerWindow
-        val hit = if (open && session != null && finger != null) {
-            actionBounds.entries.firstOrNull { it.value.contains(finger) }?.key
-        } else {
-            null
-        }
-        if (hit != highlightedActionId) highlightedActionId = hit
-    }
-
-    /**
-     * Finger lifted after the sheet opened. Inside an action: run it (or toggle More) after
-     * dismissal. Elsewhere: leave the sheet open and do nothing.
-     */
-    fun releaseFinger() {
-        val id = highlightedActionId
-        fingerWindow = null
-        highlightedActionId = null
-        if (!open || session == null || id == null) return
-        if (id == PressActionIds.More) {
-            toggleMore()
-        } else {
-            selectAction(id)
-        }
     }
 }

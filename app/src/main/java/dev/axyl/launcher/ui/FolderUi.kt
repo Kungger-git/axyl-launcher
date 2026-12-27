@@ -211,6 +211,7 @@ fun FolderRow(
         nudgeDirection = if (metrics.mirrored) -1f else 1f,
         onClickLabel = onClickLabel,
         onLongClickLabel = "Folder options for ${folder.name}",
+        accent = accent,
     )
     Box(
         modifier
@@ -584,6 +585,7 @@ private fun FolderAppCell(
         state = pressState,
         onClickLabel = onClickLabel,
         onLongClickLabel = "App options for ${entry.label}",
+        accent = accent,
     )
     Column(
         modifier = modifier

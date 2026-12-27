@@ -728,14 +728,15 @@ object Tuning {
     // ---------------------------------------------------------------- universal search (tier A1)
     const val SearchButtonTopDp = 142f
     const val SearchButtonSizeDp = 44f
-    const val SearchCapsuleWidthDp = 112f
+    const val SearchCapsuleSizeDp = 48f
     const val SearchCapsuleHorizontalPaddingDp = 12f
     const val SearchButtonGlyphDp = 20f
     const val SearchCapsuleGlyphDp = 17f
     const val SearchButtonAlpha = 0.72f
     const val SearchButtonMarginDp = 36f
-    const val SearchCapsuleCornerDp = 24f
     const val SearchCapsuleStrokeDp = 1.1f
+    // Preserve the portrait clock column's clearance from the former 112dp search capsule.
+    const val ClockSearchClearanceWidthDp = 112f
     const val SearchCapsuleTintAlpha = 0.14f
     val SearchButtonBackground = EmberPalette.Bg.copy(alpha = 0.20f)
     val SearchCapsuleBackground = EmberPalette.Bg.copy(alpha = SearchCapsuleTintAlpha)

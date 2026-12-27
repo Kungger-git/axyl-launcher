@@ -316,29 +316,22 @@ object LandscapeLayout {
     fun twoColumnEnabled(contentWidthDp: Float): Boolean =
         contentWidthDp >= Tuning.LandscapeSettingsTwoColumnMinWidthDp
 
+    /** Circular search target matches the 48dp minimum touch size in the secondary pane. */
     fun searchButtonSizeDp(): Float = max(Tuning.SearchButtonSizeDp, Tuning.LandscapeMinTouchDp)
-
-    /** Search + system capsule widens on normal panes and shrinks before it can crowd the glance. */
-    fun homeSearchWidthDp(geometry: LandscapeGeometry): Float {
-        val pane = geometry.secondaryPane
-        val keepGlanceAndGap = pane.width - Tuning.LandscapeSearchButtonMarginDp - 88f
-        return min(Tuning.SearchCapsuleWidthDp, keepGlanceAndGap.coerceAtLeast(Tuning.LandscapeMinTouchDp))
-    }
 
     fun homeSearchBounds(geometry: LandscapeGeometry): BoundsDp {
         val pane = geometry.secondaryPane
-        val width = homeSearchWidthDp(geometry)
-        val height = searchButtonSizeDp()
+        val size = searchButtonSizeDp()
         val left = if (geometry.mirrored) {
-            pane.right - Tuning.LandscapeSearchButtonMarginDp - width
+            pane.right - Tuning.LandscapeSearchButtonMarginDp - size
         } else {
             pane.left + Tuning.LandscapeSearchButtonMarginDp
         }
         return BoundsDp(
             left = left,
             top = pane.top + Tuning.LandscapeSearchButtonTopDp,
-            right = left + width,
-            bottom = pane.top + Tuning.LandscapeSearchButtonTopDp + height,
+            right = left + size,
+            bottom = pane.top + Tuning.LandscapeSearchButtonTopDp + size,
         )
     }
 

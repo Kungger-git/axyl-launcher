@@ -262,7 +262,7 @@ class ClockSystemTest {
         val width = clockContentColumnWidthDp(home)
         val capsuleLeft = Tuning.DesignWidthDp -
             Tuning.SearchButtonMarginDp -
-            Tuning.SearchCapsuleWidthDp
+            Tuning.ClockSearchClearanceWidthDp
         assertTrue(Tuning.ClockLeftDp + width <= capsuleLeft - 7.9f)
         assertEquals(187.4f, width, 0.01f)
         // Center-aligned portrait styles share the safe column so a centered dial clears the capsule.

@@ -54,6 +54,9 @@ import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.search.SearchEngine
 import dev.axyl.launcher.search.SettingsShortcut
+import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressSheetController
+import dev.axyl.launcher.ui.press.pressAndHold
 import kotlinx.coroutines.delay
 
 /**
@@ -69,8 +72,10 @@ fun SearchOverlay(
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     initialQuery: String,
+    pressController: PressSheetController,
     onDismiss: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
     onOpenSetting: (String) -> Unit,
     onWebSearch: (String) -> Unit,
 ) {
@@ -86,8 +91,10 @@ fun SearchOverlay(
             iconVersion = iconVersion,
             iconFor = iconFor,
             initialQuery = initialQuery,
+            pressController = pressController,
             onDismiss = onDismiss,
             onLaunchApp = onLaunchApp,
+            onAppLongPress = onAppLongPress,
             onOpenSetting = onOpenSetting,
             onWebSearch = onWebSearch,
         )
@@ -102,8 +109,10 @@ private fun SearchOverlayContent(
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     initialQuery: String,
+    pressController: PressSheetController,
     onDismiss: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
     onOpenSetting: (String) -> Unit,
     onWebSearch: (String) -> Unit,
 ) {
@@ -318,11 +327,15 @@ private fun SearchOverlayContent(
                                 title = entry.label,
                                 subtitle = subtitle,
                                 metrics = metrics,
+                                accent = accent,
                                 onClickLabel = "Open ${entry.label}",
                                 onClick = {
                                     dismiss()
                                     onLaunchApp(entry)
                                 },
+                                pressController = pressController,
+                                onLongPress = { anchor -> onAppLongPress(entry, anchor) },
+                                longClickLabel = "App options for ${entry.label}",
                                 leading = {
                                     AppIcon(
                                         bitmap = icon,
@@ -440,6 +453,10 @@ private fun SearchResultRow(
     onClickLabel: String,
     onClick: () -> Unit,
     leading: @Composable () -> Unit,
+    accent: Color = Color(Tuning.DefaultAccentArgb),
+    pressController: PressSheetController? = null,
+    onLongPress: ((PressAnchor) -> Unit)? = null,
+    longClickLabel: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val iconSlot: @Composable () -> Unit = {
@@ -478,6 +495,25 @@ private fun SearchResultRow(
             )
         }
     }
+    val interactionModifier = if (pressController != null && onLongPress != null) {
+        Modifier.pressAndHold(
+            key = "search:$title:$subtitle",
+            controller = pressController,
+            onTap = { onClick() },
+            onLongPress = onLongPress,
+            onClickLabel = onClickLabel,
+            onLongClickLabel = longClickLabel,
+            accent = accent,
+        )
+    } else {
+        Modifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+            role = Role.Button,
+            onClickLabel = onClickLabel,
+            onClick = onClick,
+        )
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -490,13 +526,7 @@ private fun SearchResultRow(
                 ),
             )
             .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClickLabel = onClickLabel,
-                onClick = onClick,
-            )
+            .then(interactionModifier)
             .padding(horizontal = metrics.dp(8f)),
     ) {
         if (metrics.mirrored) {
