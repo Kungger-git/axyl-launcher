@@ -40,9 +40,15 @@ data class HomeActions(
     val onAddWidget: (WidgetProviderOption) -> Unit,
     val onMoveWidget: (Int, Int) -> Unit,
     val onRemoveWidget: (Int) -> Unit,
-    // Favorites and app menu.
-    val onFavoritesChange: (List<String>) -> Unit,
+    // Home order, folders and app menu.
+    val onHomeOrderChange: (List<String>) -> Unit,
     val onToggleFavorite: (AppEntry, Boolean) -> Unit,
+    val onCreateFolderWithApp: (String, String) -> Unit,
+    val onAddAppToFolder: (String, String) -> Unit,
+    val onRemoveAppFromFolder: (String) -> Unit,
+    val onRemoveFolder: (String) -> Unit,
+    val onRenameFolder: (String, String) -> Unit,
+    val onReorderFolderApps: (String, List<String>) -> Unit,
     val onRenameApp: (String, String?) -> Unit,
     val onHideApp: (AppEntry) -> Unit,
     val onUnhideApp: (String) -> Unit,

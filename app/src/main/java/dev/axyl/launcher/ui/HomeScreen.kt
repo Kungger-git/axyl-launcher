@@ -1,7 +1,6 @@
 package dev.axyl.launcher.ui
 
 import android.view.HapticFeedbackConstants
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -54,7 +53,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,6 +103,16 @@ private class JobSlot {
     var job: Job? = null
 }
 
+private data class FolderPickerRequest(
+    val target: AppEntry,
+    val sourceFolderId: String?,
+)
+
+private data class NewFolderRequest(
+    val target: AppEntry,
+    val sourceFolderId: String?,
+)
+
 private object NoHaptics : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
@@ -121,11 +129,11 @@ private object NoHaptics : HapticFeedback {
  *
  * Step 4: live customization settings drive font, icon/row/label sizing, accent, wave shape,
  * haptics, mirroring and hidden/renamed apps. Long-press opens the app menu; the sheet hosts
- * Clock Style, Edit Favorites and Home Screen Settings.
+ * Clock Style, Edit Home and Home Screen Settings.
  */
 @Composable
 fun HomeScreen(
-    favorites: List<AppEntry>,
+    homeItems: List<HomeItemUi>,
     index: AppIndex,
     recentApps: List<AppEntry>,
     allApps: List<AppEntry>,
@@ -268,10 +276,10 @@ fun HomeScreen(
         // Settings sheet, widgets panel and app context menu state.
         val pressController = remember { PressSheetController() }
         val reducedMotion = rememberReducedMotion()
-        val context = LocalContext.current
         var sheetOpen by remember { mutableStateOf(false) }
         var widgetsOpen by remember { mutableStateOf(false) }
         var sheetStartPage by remember { mutableStateOf(SheetPage.Main) }
+        var folderEditorId by remember { mutableStateOf<String?>(null) }
         var menuApp by remember { mutableStateOf<AppEntry?>(null) }
         var menuStartRenaming by remember { mutableStateOf(false) }
         var searchOpen by remember { mutableStateOf(false) }
@@ -279,7 +287,32 @@ fun HomeScreen(
         var searchQuery by remember { mutableStateOf("") }
         var todayOpen by remember { mutableStateOf(false) }
         var clockPickerOpen by remember { mutableStateOf(false) }
+        var openFolderId by remember { mutableStateOf<String?>(null) }
+        var folderPicker by remember { mutableStateOf<FolderPickerRequest?>(null) }
+        var newFolder by remember { mutableStateOf<NewFolderRequest?>(null) }
+        var renameFolderId by remember { mutableStateOf<String?>(null) }
+        var removeFolderId by remember { mutableStateOf<String?>(null) }
         val iconsMasked = settings.iconShape != IconShape.System
+        val folders = remember(homeItems) { homeItems.filterIsInstance<HomeItemUi.Folder>() }
+        val openFolder = remember(folders, openFolderId) {
+            openFolderId?.let { id -> folders.firstOrNull { it.id == id } }
+        }
+        val renameFolderTarget = remember(folders, renameFolderId) {
+            renameFolderId?.let { id -> folders.firstOrNull { it.id == id } }
+        }
+        val removeFolderTarget = remember(folders, removeFolderId) {
+            removeFolderId?.let { id -> folders.firstOrNull { it.id == id } }
+        }
+
+        LaunchedEffect(folders, openFolderId) {
+            if (openFolderId != null && openFolder == null) openFolderId = null
+        }
+        LaunchedEffect(folders, renameFolderId) {
+            if (renameFolderId != null && renameFolderTarget == null) renameFolderId = null
+        }
+        LaunchedEffect(folders, removeFolderId) {
+            if (removeFolderId != null && removeFolderTarget == null) removeFolderId = null
+        }
 
         fun launchFromRow(entry: AppEntry, anchor: PressAnchor) {
             val withBounds = actions.onLaunchWithBounds
@@ -291,41 +324,74 @@ fun HomeScreen(
             menuApp = app
         }
 
+        fun openFolderEditor(folder: HomeItemUi.Folder) {
+            openFolderId = null
+            folderEditorId = folder.id
+            sheetStartPage = SheetPage.FolderEditor
+            sheetOpen = true
+        }
+
+        fun chooseFolderFor(app: AppEntry, sourceFolderId: String?) {
+            val candidates = folders.filter { it.id != sourceFolderId }
+            if (candidates.isEmpty()) {
+                newFolder = NewFolderRequest(app, sourceFolderId)
+            } else {
+                folderPicker = FolderPickerRequest(app, sourceFolderId)
+            }
+        }
+
         fun openPressSheetFor(app: AppEntry, anchor: PressAnchor) {
+            val sourceFolder = folders.firstOrNull { folder ->
+                folder.apps.any { it.key == app.key }
+            }
+            val folderActions = if (sourceFolder == null) {
+                listOf(
+                    PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star),
+                    PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
+                    PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
+                    PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                )
+            } else {
+                listOf(
+                    PressAction(PressActionIds.MoveToFolder, "Move to Folder", PressGlyph.Folder),
+                    PressAction(PressActionIds.MoveOutOfFolder, "Move out of Folder", PressGlyph.Folder),
+                    PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
+                    PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                )
+            }
+            val moreActions = buildList {
+                add(PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil))
+                add(PressAction(PressActionIds.AppInfo, "App Info", PressGlyph.Info))
+                add(PressAction(PressActionIds.Hide, "Hide", PressGlyph.EyeOff))
+                if (sourceFolder != null) {
+                    add(PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star))
+                }
+            }
             pressController.openSheet(
                 PressSheetSession(
                     title = app.label,
                     icon = iconFor(app.key),
                     initial = PressSheetSession.initialOf(app.label),
-                    primaryActions = listOf(
-                        PressAction(PressActionIds.EditFavorites, "Edit Favorites", PressGlyph.Star),
-                        PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
-                        PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
-                        PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
-                    ),
-                    moreActions = listOf(
-                        PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil),
-                        PressAction(PressActionIds.AppInfo, "App Info", PressGlyph.Info),
-                        PressAction(PressActionIds.Hide, "Hide", PressGlyph.EyeOff),
-                    ),
+                    primaryActions = folderActions,
+                    moreActions = moreActions,
                     secondaryActions = listOf(
                         PressAction(PressActionIds.HomeSettings, "Home Screen Settings", PressGlyph.Gear),
                     ),
                     onAction = { id ->
                         when (id) {
                             PressActionIds.EditFavorites -> {
+                                openFolderId = null
                                 sheetStartPage = SheetPage.EditFavorites
                                 sheetOpen = true
                             }
                             PressActionIds.HomeSettings -> {
+                                openFolderId = null
                                 sheetStartPage = SheetPage.HomeSettings
                                 sheetOpen = true
                             }
-                            PressActionIds.AddToFolder -> Toast.makeText(
-                                context,
-                                "Folders aren't available in Axyl yet",
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            PressActionIds.AddToFolder,
+                            PressActionIds.MoveToFolder -> chooseFolderFor(app, sourceFolder?.id)
+                            PressActionIds.MoveOutOfFolder -> actions.onRemoveAppFromFolder(app.key)
                             PressActionIds.Uninstall -> actions.onUninstall(app)
                             PressActionIds.Rename -> openRenameMenu(app)
                             PressActionIds.AppInfo -> actions.onAppInfo(app)
@@ -338,12 +404,41 @@ fun HomeScreen(
             )
         }
 
+        fun openPressSheetForFolder(folder: HomeItemUi.Folder) {
+            pressController.openSheet(
+                PressSheetSession(
+                    title = folder.name,
+                    icon = null,
+                    initial = PressSheetSession.initialOf(folder.name),
+                    primaryActions = listOf(
+                        PressAction(PressActionIds.EditFolder, "Edit Folder", PressGlyph.Folder),
+                        PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil),
+                        PressAction(PressActionIds.RemoveFolder, "Remove Folder", PressGlyph.Trash),
+                    ),
+                    onAction = { id ->
+                        when (id) {
+                            PressActionIds.EditFolder -> openFolderEditor(folder)
+                            PressActionIds.Rename -> renameFolderId = folder.id
+                            PressActionIds.RemoveFolder -> removeFolderId = folder.id
+                        }
+                    },
+                    onRename = { renameFolderId = folder.id },
+                    showInfo = false,
+                ),
+            )
+        }
+
         fun openSearch(initial: String) {
             if (pressController.open || pressController.session != null) pressController.dismiss()
             sheetOpen = false
             widgetsOpen = false
             menuApp = null
             todayOpen = false
+            openFolderId = null
+            folderPicker = null
+            newFolder = null
+            renameFolderId = null
+            removeFolderId = null
             searchQuery = initial
             searchSession += 1
             searchOpen = true
@@ -355,6 +450,11 @@ fun HomeScreen(
             sheetOpen = false
             widgetsOpen = false
             menuApp = null
+            openFolderId = null
+            folderPicker = null
+            newFolder = null
+            renameFolderId = null
+            removeFolderId = null
             todayOpen = true
         }
 
@@ -471,6 +571,12 @@ fun HomeScreen(
                 menuApp = null
                 searchOpen = false
                 todayOpen = false
+                openFolderId = null
+                folderPicker = null
+                newFolder = null
+                renameFolderId = null
+                removeFolderId = null
+                folderEditorId = null
                 if (!homeShown.value || selectedIndex.intValue != 0) {
                     selectRail(0, haptic = false)
                 }
@@ -492,7 +598,9 @@ fun HomeScreen(
 
         BackHandler(
             enabled = !homeShown.value && !sheetOpen && !widgetsOpen && menuApp == null &&
-                !searchOpen && !todayOpen && !pressController.open,
+                !searchOpen && !todayOpen && !pressController.open && openFolderId == null &&
+                folderPicker == null && newFolder == null && renameFolderId == null &&
+                removeFolderId == null,
         ) {
             selectRail(0, haptic = false)
         }
@@ -516,12 +624,15 @@ fun HomeScreen(
         val openSheetFromLauncher = {
             sheetStartPage = SheetPage.HomeSettings
             todayOpen = false
+            openFolderId = null
             sheetOpen = true
         }
 
         val canTypeToSearch = homeShown.value && selectedIndex.intValue == 0 &&
             !sheetOpen && !widgetsOpen && menuApp == null && !searchOpen && !todayOpen &&
-            !pressController.open && pressController.session == null
+            !pressController.open && pressController.session == null && openFolderId == null &&
+            folderPicker == null && newFolder == null && renameFolderId == null &&
+            removeFolderId == null
         LaunchedEffect(canTypeToSearch) {
             onKeyEntryEligible(canTypeToSearch)
         }
@@ -730,13 +841,15 @@ fun HomeScreen(
                                 .graphicsLayer { alpha = if (clockPickerOpen) 0f else 1f },
                         )
                         FavoritesList(
-                            favorites = favorites,
+                            items = homeItems,
                             iconVersion = iconVersion,
                             iconFor = iconFor,
                             metrics = metrics,
                             pressController = pressController,
                             onLaunch = { entry, anchor -> launchFromRow(entry, anchor) },
-                            onLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
+                            onAppLongPress = { app, anchor -> openPressSheetFor(app, anchor) },
+                            onFolderTap = { folder, _ -> openFolderId = folder.id },
+                            onFolderLongPress = { folder, _ -> openPressSheetForFolder(folder) },
                             modifier = Modifier.fillMaxSize(),
                             iconsMasked = iconsMasked,
                             notificationCounts = notificationCounts,
@@ -1067,6 +1180,8 @@ fun HomeScreen(
                     unitPx = unit,
                     metrics = metrics,
                     settings = settings,
+                    homeItems = homeItems,
+                    folderEditorId = folderEditorId,
                     allApps = allApps,
                     hiddenApps = hiddenAppList,
                     iconPacks = iconPacks,
@@ -1087,14 +1202,40 @@ fun HomeScreen(
                         menuStartRenaming = false
                         menuApp = it
                     },
-                    onDismissRequest = { sheetOpen = false },
+                    onRequestRenameFolder = { folder -> renameFolderId = folder.id },
+                    onRequestRemoveFolder = { folder -> removeFolderId = folder.id },
+                    onDismissRequest = {
+                        sheetOpen = false
+                        folderEditorId = null
+                    },
+                )
+
+                FolderOverlay(
+                    folder = openFolder,
+                    iconVersion = iconVersion,
+                    iconFor = iconFor,
+                    metrics = metrics,
+                    insets = insets,
+                    accent = accent,
+                    iconsMasked = iconsMasked,
+                    notificationCounts = notificationCounts,
+                    pressController = pressController,
+                    reducedMotion = reducedMotion,
+                    onEdit = { folder -> openFolderEditor(folder) },
+                    onDismiss = { openFolderId = null },
+                    onLaunchApp = { entry, anchor ->
+                        openFolderId = null
+                        launchFromRow(entry, anchor)
+                    },
+                    onLongPressApp = { app, _, anchor -> openPressSheetFor(app, anchor) },
                 )
 
                 menuApp?.let { app ->
                     val icon = remember(app.key, iconVersion) { iconFor(app.key) }
                     AppContextMenu(
                         app = app,
-                        isFavorite = app.key in settings.favorites,
+                        isFavorite = app.key in settings.favorites ||
+                            settings.folders.any { app.key in it.apps },
                         isRenamed = settings.renameOverrides.containsKey(app.key),
                         icon = icon,
                         metrics = metrics,
@@ -1152,6 +1293,85 @@ fun HomeScreen(
                             },
                         )
                     }
+                }
+
+                folderPicker?.let { request ->
+                    FolderPickerOverlay(
+                        target = request.target,
+                        folders = folders,
+                        excludedFolderId = request.sourceFolderId,
+                        iconVersion = iconVersion,
+                        iconFor = iconFor,
+                        metrics = metrics,
+                        accent = accent,
+                        iconsMasked = iconsMasked,
+                        onDismiss = { folderPicker = null },
+                        onNewFolder = {
+                            folderPicker = null
+                            newFolder = NewFolderRequest(request.target, request.sourceFolderId)
+                        },
+                        onPickFolder = { folder ->
+                            folderPicker = null
+                            actions.onAddAppToFolder(request.target.key, folder.id)
+                        },
+                    )
+                }
+
+                newFolder?.let { request ->
+                    FolderNameDialog(
+                        title = "New Folder",
+                        initial = "",
+                        confirmLabel = "Create",
+                        body = "Name the folder for ${request.target.label}.",
+                        metrics = metrics,
+                        accent = accent,
+                        onConfirm = { name ->
+                            newFolder = null
+                            actions.onCreateFolderWithApp(request.target.key, name)
+                        },
+                        onDismiss = { newFolder = null },
+                    )
+                }
+
+                renameFolderTarget?.let { folder ->
+                    FolderNameDialog(
+                        title = "Rename Folder",
+                        initial = folder.name,
+                        confirmLabel = "Save",
+                        metrics = metrics,
+                        accent = accent,
+                        onConfirm = { name ->
+                            renameFolderId = null
+                            actions.onRenameFolder(folder.id, name)
+                        },
+                        onDismiss = { renameFolderId = null },
+                    )
+                }
+
+                removeFolderTarget?.let { folder ->
+                    val count = folder.apps.size
+                    val body = if (count == 1) {
+                        "Remove ${folder.name}? ${folder.apps.first().label} will return to Home."
+                    } else {
+                        "Remove ${folder.name}? Its $count apps will return to Home."
+                    }
+                    FolderConfirmDialog(
+                        title = "Remove Folder",
+                        body = body,
+                        confirmLabel = "Remove",
+                        metrics = metrics,
+                        accent = accent,
+                        onConfirm = {
+                            removeFolderId = null
+                            if (openFolderId == folder.id) openFolderId = null
+                            if (folderEditorId == folder.id) {
+                                folderEditorId = null
+                                sheetOpen = false
+                            }
+                            actions.onRemoveFolder(folder.id)
+                        },
+                        onDismiss = { removeFolderId = null },
+                    )
                 }
             }
 

@@ -272,11 +272,14 @@ internal fun ChoiceChip(
 internal fun FavoritesEditorPage(
     metrics: HomeMetrics,
     settings: LauncherSettings,
+    homeItems: List<HomeItemUi>,
     allApps: List<AppEntry>,
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     actions: HomeActions,
     onAppLongPress: (AppEntry) -> Unit,
+    onRequestRemoveFolder: (HomeItemUi.Folder) -> Unit,
+    onFolderLongPress: (HomeItemUi.Folder) -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
     val view = LocalView.current
@@ -286,48 +289,342 @@ internal fun FavoritesEditorPage(
             metrics.touchSizeDp(Tuning.FavoriteEditorRowHeightDp) + Tuning.FavoriteEditorRowGapDp,
         ).toPx()
     }
+    val iconsMasked = settings.iconShape != IconShape.System
 
     val appsByKey = remember(allApps) { allApps.associateBy { it.key } }
-    val favoriteApps = remember(settings.favorites, appsByKey) {
-        settings.favorites.mapNotNull { appsByKey[it] }
+    val itemsByToken = remember(homeItems) { homeItems.associateBy { it.token } }
+    val placedAppKeys = remember(homeItems) {
+        buildSet {
+            for (item in homeItems) {
+                when (item) {
+                    is HomeItemUi.App -> add(item.entry.key)
+                    is HomeItemUi.Folder -> item.apps.forEach { add(it.key) }
+                }
+            }
+        }
     }
-    val favoriteKeySet = remember(settings.favorites) { settings.favorites.toSet() }
-    val candidateApps = remember(allApps, favoriteKeySet) { allApps.filter { it.key !in favoriteKeySet } }
+    val candidateApps = remember(allApps, placedAppKeys) {
+        allApps.filter { it.key !in placedAppKeys }
+    }
 
-    var order by remember { mutableStateOf(favoriteApps.map { it.key }) }
+    var order by remember { mutableStateOf(homeItems.map { it.token }) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
     var dragMoved by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
-    // Resync from persisted state only when the persisted favorites actually change.
-    LaunchedEffect(favoriteApps) {
-        if (draggingKey == null) order = favoriteApps.map { it.key }
+    // Resync from persisted state only when the persisted Home items actually change.
+    LaunchedEffect(homeItems) {
+        if (draggingKey == null) order = homeItems.map { it.token }
+    }
+
+    fun editorTitle(token: String): String = when (val item = itemsByToken[token]) {
+        is HomeItemUi.App -> item.entry.label
+        is HomeItemUi.Folder -> item.name
+        null -> token
     }
 
     fun commit(newOrder: List<String>) {
         order = newOrder
-        actions.onFavoritesChange(newOrder)
+        actions.onHomeOrderChange(newOrder)
     }
 
-    fun removeFavorite(key: String) {
-        if (key in order) commit(order - key)
+    fun removeItem(item: HomeItemUi) {
+        when (item) {
+            is HomeItemUi.App -> {
+                order = order.filterNot { it == item.token }
+                actions.onToggleFavorite(item.entry, false)
+            }
+            is HomeItemUi.Folder -> onRequestRemoveFolder(item)
+        }
     }
 
-    fun moveFavorite(key: String, delta: Int) {
-        val moved = CustomizationRules.moveFavorite(order, key, delta)
+    fun moveItem(token: String, delta: Int) {
+        val moved = CustomizationRules.moveFavorite(order, token, delta)
         if (moved == order) return
-        val newIndex = moved.indexOf(key)
+        val newIndex = moved.indexOf(token)
         commit(moved)
-        val label = appsByKey[key]?.label ?: key
-        view.announceForAccessibility("Moved $label to position ${newIndex + 1} of ${moved.size}")
+        view.announceForAccessibility(
+            "Moved ${editorTitle(token)} to position ${newIndex + 1} of ${moved.size}",
+        )
     }
 
-    fun addFavorite(key: String) {
+    fun addItem(key: String) {
         if (key !in order) {
-            commit(order + key)
+            val app = appsByKey[key] ?: return
+            order = order + key
+            actions.onToggleFavorite(app, true)
             query = ""
         }
+    }
+
+    fun onDragStart(token: String) {
+        draggingKey = token
+        dragDelta = 0f
+        dragMoved = false
+    }
+
+    fun onDrag(token: String, dy: Float) {
+        if (draggingKey != token) return
+        dragDelta += dy
+        val from = order.indexOf(token)
+        if (from < 0) return
+        var to = from
+        var guard = 0
+        while (dragDelta > pitchPx / 2f && to < order.lastIndex && guard < 2) {
+            dragDelta -= pitchPx
+            to++
+            guard++
+        }
+        while (dragDelta < -pitchPx / 2f && to > 0 && guard < 2) {
+            dragDelta += pitchPx
+            to--
+            guard++
+        }
+        if (to != from) {
+            val mutable = order.toMutableList()
+            mutable.removeAt(from)
+            mutable.add(to, token)
+            order = mutable
+            dragMoved = true
+            if (settings.hapticsEnabled) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+    }
+
+    fun onDragEnd(token: String) {
+        if (draggingKey != token) return
+        draggingKey = null
+        dragDelta = 0f
+        if (dragMoved) {
+            dragMoved = false
+            actions.onHomeOrderChange(order)
+        }
+    }
+
+    fun onDragCancel(token: String) {
+        if (draggingKey == token) {
+            draggingKey = null
+            dragDelta = 0f
+            if (dragMoved) {
+                dragMoved = false
+                actions.onHomeOrderChange(order)
+            }
+        }
+    }
+
+    val filteredCandidates = remember(candidateApps, query) {
+        val q = query.trim()
+        if (q.isEmpty()) candidateApps else candidateApps.filter {
+            it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
+    ) {
+        SettingsNote(
+            "Drag the handle to reorder apps and folders, tap × to remove an app, and long-press an app for Rename, Hide, App info or Uninstall. Removing a folder returns its apps to Home.",
+            metrics,
+        )
+
+        SettingsSectionLabel("HOME (${order.size})", metrics)
+        if (order.isEmpty()) {
+            SettingsEmptyCard(
+                title = "Your Home is empty",
+                body = "Add apps from the list below. They appear in this exact order on Home.",
+                metrics = metrics,
+            )
+        } else {
+            Column {
+                order.forEachIndexed { position, token ->
+                    val item = itemsByToken[token] ?: return@forEachIndexed
+                    androidx.compose.runtime.key(token) {
+                        when (item) {
+                            is HomeItemUi.App -> {
+                                val app = item.entry
+                                val icon = remember(app.key, iconVersion) { iconFor(app.key) }
+                                HomeEditorRow(
+                                    itemKey = token,
+                                    title = app.label,
+                                    subtitle = null,
+                                    metrics = metrics,
+                                    accent = accent,
+                                    position = position,
+                                    total = order.size,
+                                    dragging = draggingKey == token,
+                                    dragDelta = dragDelta,
+                                    removeDescription = "Remove ${app.label} from Home",
+                                    longClickLabel = "App options for ${app.label}",
+                                    onRemove = { removeItem(item) },
+                                    onLongPress = { onAppLongPress(app) },
+                                    onMoveUp = { moveItem(token, -1) },
+                                    onMoveDown = { moveItem(token, 1) },
+                                    onDragStart = { onDragStart(token) },
+                                    onDrag = { dy -> onDrag(token, dy) },
+                                    onDragEnd = { onDragEnd(token) },
+                                    onDragCancel = { onDragCancel(token) },
+                                    preview = {
+                                        AppIcon(
+                                            bitmap = icon,
+                                            size = metrics.dp(Tuning.FavoriteEditorIconSizeDp),
+                                            masked = iconsMasked,
+                                        )
+                                    },
+                                )
+                            }
+                            is HomeItemUi.Folder -> {
+                                val countLabel = "${item.apps.size} ${if (item.apps.size == 1) "app" else "apps"}"
+                                HomeEditorRow(
+                                    itemKey = token,
+                                    title = item.name,
+                                    subtitle = countLabel,
+                                    metrics = metrics,
+                                    accent = accent,
+                                    position = position,
+                                    total = order.size,
+                                    dragging = draggingKey == token,
+                                    dragDelta = dragDelta,
+                                    removeDescription = "Remove ${item.name} folder from Home",
+                                    longClickLabel = "Folder options for ${item.name}",
+                                    onRemove = { removeItem(item) },
+                                    onLongPress = { onFolderLongPress(item) },
+                                    onMoveUp = { moveItem(token, -1) },
+                                    onMoveDown = { moveItem(token, 1) },
+                                    onDragStart = { onDragStart(token) },
+                                    onDrag = { dy -> onDrag(token, dy) },
+                                    onDragEnd = { onDragEnd(token) },
+                                    onDragCancel = { onDragCancel(token) },
+                                    preview = {
+                                        FolderTile(
+                                            apps = item.apps,
+                                            iconVersion = iconVersion,
+                                            iconFor = iconFor,
+                                            size = metrics.dp(Tuning.FavoriteEditorIconSizeDp),
+                                            metrics = metrics,
+                                            accent = accent,
+                                            iconsMasked = iconsMasked,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSectionLabel("ADD APPS", metrics)
+        EditorSearchField(
+            query = query,
+            onQueryChange = { query = it.take(Tuning.ContextMenuRenameMaxLength) },
+            metrics = metrics,
+            accent = accent,
+        )
+        Spacer(Modifier.height(metrics.dp(Tuning.FavoriteEditorRowGapDp + 2f)))
+
+        if (candidateApps.isEmpty()) {
+            SettingsEmptyCard(
+                title = "All Apps Added",
+                body = "Every visible app is already on Home. Hidden apps stay out of the list until you unhide them.",
+                metrics = metrics,
+            )
+        } else if (filteredCandidates.isEmpty()) {
+            SettingsEmptyCard(
+                title = "No Matches",
+                body = "No app matches \"${query.trim()}\". Try a different name.",
+                metrics = metrics,
+            )
+        } else {
+            Column {
+                filteredCandidates.forEach { app ->
+                    androidx.compose.runtime.key(app.key) {
+                        val icon = remember(app.key, iconVersion) { iconFor(app.key) }
+                        AddAppRow(
+                            app = app,
+                            icon = icon,
+                            metrics = metrics,
+                            accent = accent,
+                            iconsMasked = iconsMasked,
+                            destinationLabel = "Home",
+                            onAdd = { addItem(app.key) },
+                        )
+                        SettingsCardGap(metrics)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(metrics.dp(Tuning.SheetGroupGapDp)))
+    }
+}
+
+@Composable
+internal fun FolderEditorPage(
+    metrics: HomeMetrics,
+    settings: LauncherSettings,
+    folder: HomeItemUi.Folder,
+    allApps: List<AppEntry>,
+    iconVersion: Int,
+    iconFor: (String) -> ImageBitmap?,
+    actions: HomeActions,
+    onAppLongPress: (AppEntry) -> Unit,
+    onRequestRenameFolder: (HomeItemUi.Folder) -> Unit,
+    onRequestRemoveFolder: (HomeItemUi.Folder) -> Unit,
+) {
+    val accent = Color(settings.accentColorArgb)
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val pitchPx = with(density) {
+        metrics.dp(
+            metrics.touchSizeDp(Tuning.FavoriteEditorRowHeightDp) + Tuning.FavoriteEditorRowGapDp,
+        ).toPx()
+    }
+    val iconsMasked = settings.iconShape != IconShape.System
+    val folderKeys = remember(folder.apps) { folder.apps.map { it.key } }
+    val folderKeySet = remember(folderKeys) { folderKeys.toSet() }
+    val appsByKey = remember(allApps, folder.apps) {
+        (allApps + folder.apps).associateBy { it.key }
+    }
+    val candidateApps = remember(allApps, folderKeySet) {
+        allApps.filter { it.key !in folderKeySet }
+    }
+
+    var order by remember(folder.id) { mutableStateOf(folderKeys) }
+    var draggingKey by remember(folder.id) { mutableStateOf<String?>(null) }
+    var dragDelta by remember(folder.id) { mutableFloatStateOf(0f) }
+    var dragMoved by remember(folder.id) { mutableStateOf(false) }
+    var query by remember(folder.id) { mutableStateOf("") }
+
+    LaunchedEffect(folder.id, folderKeys) {
+        if (draggingKey == null) order = folderKeys
+    }
+
+    fun editorTitle(key: String): String = appsByKey[key]?.label ?: key
+
+    fun moveApp(key: String, delta: Int) {
+        val moved = CustomizationRules.moveFavorite(order, key, delta)
+        if (moved == order) return
+        order = moved
+        actions.onReorderFolderApps(folder.id, moved)
+        val newIndex = moved.indexOf(key)
+        view.announceForAccessibility(
+            "Moved ${editorTitle(key)} to position ${newIndex + 1} of ${moved.size}",
+        )
+    }
+
+    fun removeApp(key: String) {
+        order = order.filterNot { it == key }
+        actions.onRemoveAppFromFolder(key)
+    }
+
+    fun addApp(key: String) {
+        if (key in order) return
+        order = order + key
+        actions.onAddAppToFolder(key, folder.id)
+        query = ""
     }
 
     fun onDragStart(key: String) {
@@ -371,7 +668,7 @@ internal fun FavoritesEditorPage(
         dragDelta = 0f
         if (dragMoved) {
             dragMoved = false
-            actions.onFavoritesChange(order)
+            actions.onReorderFolderApps(folder.id, order)
         }
     }
 
@@ -381,7 +678,7 @@ internal fun FavoritesEditorPage(
             dragDelta = 0f
             if (dragMoved) {
                 dragMoved = false
-                actions.onFavoritesChange(order)
+                actions.onReorderFolderApps(folder.id, order)
             }
         }
     }
@@ -399,41 +696,71 @@ internal fun FavoritesEditorPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Drag the handle to reorder, tap × to remove, and long-press an app for Rename, Hide, App info or Uninstall.",
+            "Drag the handle to reorder apps inside ${folder.name}, tap × to move an app out to Home, and long-press for Rename, Hide, App info or Uninstall. Removing the folder returns its apps to Home.",
             metrics,
         )
+        Spacer(Modifier.height(metrics.dp(10f)))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AxylSheetButton(
+                label = "Rename Folder",
+                metrics = metrics,
+                accent = accent,
+                onClick = { onRequestRenameFolder(folder) },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(metrics.dp(8f)))
+            AxylSheetButton(
+                label = "Remove Folder",
+                metrics = metrics,
+                accent = Tuning.ContextMenuDestructive,
+                onClick = { onRequestRemoveFolder(folder) },
+                modifier = Modifier.weight(1f),
+            )
+        }
 
-        SettingsSectionLabel("FAVORITES (${order.size})", metrics)
+        SettingsSectionLabel("APPS IN ${folder.name.uppercase()} (${order.size})", metrics)
         if (order.isEmpty()) {
             SettingsEmptyCard(
-                title = "No Favorites yet",
-                body = "Add apps from the list below. They appear in this exact order under the clock on Home.",
+                title = "Folder is empty",
+                body = "Add apps from the list below or remove this folder.",
                 metrics = metrics,
             )
         } else {
             Column {
                 order.forEachIndexed { position, key ->
                     val app = appsByKey[key] ?: return@forEachIndexed
-                    androidx.compose.runtime.key(app.key) {
+                    androidx.compose.runtime.key(key) {
                         val icon = remember(app.key, iconVersion) { iconFor(app.key) }
-                        FavoriteEditorRow(
-                            app = app,
-                            icon = icon,
+                        HomeEditorRow(
+                            itemKey = key,
+                            title = app.label,
+                            subtitle = null,
                             metrics = metrics,
                             accent = accent,
-                            iconsMasked = settings.iconShape != IconShape.System,
                             position = position,
                             total = order.size,
-                            dragging = draggingKey == app.key,
+                            dragging = draggingKey == key,
                             dragDelta = dragDelta,
-                            onRemove = { removeFavorite(app.key) },
+                            removeDescription = "Move ${app.label} out of ${folder.name}",
+                            longClickLabel = "App options for ${app.label}",
+                            onRemove = { removeApp(key) },
                             onLongPress = { onAppLongPress(app) },
-                            onMoveUp = { moveFavorite(app.key, -1) },
-                            onMoveDown = { moveFavorite(app.key, 1) },
-                            onDragStart = { onDragStart(app.key) },
-                            onDrag = { dy -> onDrag(app.key, dy) },
-                            onDragEnd = { onDragEnd(app.key) },
-                            onDragCancel = { onDragCancel(app.key) },
+                            onMoveUp = { moveApp(key, -1) },
+                            onMoveDown = { moveApp(key, 1) },
+                            onDragStart = { onDragStart(key) },
+                            onDrag = { dy -> onDrag(key, dy) },
+                            onDragEnd = { onDragEnd(key) },
+                            onDragCancel = { onDragCancel(key) },
+                            preview = {
+                                AppIcon(
+                                    bitmap = icon,
+                                    size = metrics.dp(Tuning.FavoriteEditorIconSizeDp),
+                                    masked = iconsMasked,
+                                )
+                            },
                         )
                     }
                 }
@@ -441,50 +768,18 @@ internal fun FavoritesEditorPage(
         }
 
         SettingsSectionLabel("ADD APPS", metrics)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(metrics.dp(metrics.touchSizeDp(Tuning.FavoriteEditorSearchHeightDp)))
-                .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
-                .background(Tuning.SheetCard),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (query.isEmpty()) {
-                Text(
-                    text = "Search apps",
-                    style = customTextStyle(
-                        metrics = metrics,
-                        fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
-                        weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
-                    ),
-                    modifier = Modifier.padding(
-                        horizontal = metrics.dp(Tuning.FavoriteEditorSearchHorizontalPaddingDp),
-                    ),
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it.take(Tuning.ContextMenuRenameMaxLength) },
-                singleLine = true,
-                textStyle = customTextStyle(
-                    metrics = metrics,
-                    fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
-                    weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
-                ),
-                cursorBrush = SolidColor(accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = metrics.dp(Tuning.FavoriteEditorSearchHorizontalPaddingDp)),
-            )
-        }
+        EditorSearchField(
+            query = query,
+            onQueryChange = { query = it.take(Tuning.ContextMenuRenameMaxLength) },
+            metrics = metrics,
+            accent = accent,
+        )
         Spacer(Modifier.height(metrics.dp(Tuning.FavoriteEditorRowGapDp + 2f)))
 
         if (candidateApps.isEmpty()) {
             SettingsEmptyCard(
-                title = "All Apps Added",
-                body = "Every visible app is already in Favorites. Hidden apps stay out of the list until you unhide them.",
+                title = "All Apps in Folder",
+                body = "Every visible app is already in ${folder.name}.",
                 metrics = metrics,
             )
         } else if (filteredCandidates.isEmpty()) {
@@ -503,8 +798,9 @@ internal fun FavoritesEditorPage(
                             icon = icon,
                             metrics = metrics,
                             accent = accent,
-                            iconsMasked = settings.iconShape != IconShape.System,
-                            onAdd = { addFavorite(app.key) },
+                            iconsMasked = iconsMasked,
+                            destinationLabel = folder.name,
+                            onAdd = { addApp(app.key) },
                         )
                         SettingsCardGap(metrics)
                     }
@@ -516,24 +812,74 @@ internal fun FavoritesEditorPage(
 }
 
 @Composable
-private fun FavoriteEditorRow(
-    app: AppEntry,
-    icon: ImageBitmap?,
+private fun EditorSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
     metrics: HomeMetrics,
     accent: Color,
-    iconsMasked: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(metrics.dp(metrics.touchSizeDp(Tuning.FavoriteEditorSearchHeightDp)))
+            .clip(RoundedCornerShape(metrics.dp(Tuning.SheetCardCornerDp)))
+            .background(Tuning.SheetCard),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (query.isEmpty()) {
+            Text(
+                text = "Search apps",
+                style = customTextStyle(
+                    metrics = metrics,
+                    fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
+                    weight = FontWeight.Normal,
+                    color = Tuning.SheetTextSecondary,
+                ),
+                modifier = Modifier.padding(
+                    horizontal = metrics.dp(Tuning.FavoriteEditorSearchHorizontalPaddingDp),
+                ),
+            )
+        }
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = customTextStyle(
+                metrics = metrics,
+                fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
+                weight = FontWeight.Medium,
+                color = Tuning.SheetText,
+            ),
+            cursorBrush = SolidColor(accent),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = metrics.dp(Tuning.FavoriteEditorSearchHorizontalPaddingDp)),
+        )
+    }
+}
+
+@Composable
+private fun HomeEditorRow(
+    itemKey: String,
+    title: String,
+    subtitle: String?,
+    metrics: HomeMetrics,
+    accent: Color,
     position: Int,
     total: Int,
     dragging: Boolean,
     dragDelta: Float,
+    removeDescription: String,
+    longClickLabel: String?,
     onRemove: () -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (() -> Unit)?,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
+    preview: @Composable () -> Unit,
 ) {
     val rowHeight = metrics.touchSizeDp(Tuning.FavoriteEditorRowHeightDp)
     val rowPitch = rowHeight + Tuning.FavoriteEditorRowGapDp
@@ -565,6 +911,18 @@ private fun FavoriteEditorRow(
             )
         }
     }
+    val longPressModifier = if (onLongPress != null) {
+        Modifier.pointerInput(itemKey) {
+            detectTapGestures(
+                onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    currentOnLongPress?.invoke()
+                },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = Modifier
@@ -587,19 +945,14 @@ private fun FavoriteEditorRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .pointerInput(app.key) {
-                        detectTapGestures(
-                            onLongPress = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                currentOnLongPress()
-                            },
-                        )
-                    }
+                    .then(longPressModifier)
                     .semantics(mergeDescendants = true) {
                         stateDescription = "Item ${position + 1} of $total"
-                        onLongClick(label = "App options for ${app.label}") {
-                            currentOnLongPress()
-                            true
+                        if (longClickLabel != null) {
+                            onLongClick(label = longClickLabel) {
+                                currentOnLongPress?.invoke()
+                                true
+                            }
                         }
                         customActions = moveActions
                     }
@@ -608,25 +961,36 @@ private fun FavoriteEditorRow(
                         end = metrics.dp(4f),
                     ),
             ) {
-                AppIcon(
-                    bitmap = icon,
-                    size = metrics.dp(Tuning.FavoriteEditorIconSizeDp),
-                    masked = iconsMasked,
-                )
+                preview()
                 Spacer(Modifier.width(metrics.dp(Tuning.FavoriteEditorIconGapDp)))
-                Text(
-                    text = app.label,
-                    style = customTextStyle(
-                        metrics = metrics,
-                        fontSizeSp = Tuning.FavoriteEditorLabelFontSizeSp,
-                        weight = FontWeight.Medium,
-                        color = Tuning.SheetText,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = customTextStyle(
+                            metrics = metrics,
+                            fontSizeSp = Tuning.FavoriteEditorLabelFontSizeSp,
+                            weight = FontWeight.Medium,
+                            color = Tuning.SheetText,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = customTextStyle(
+                                metrics = metrics,
+                                fontSizeSp = Tuning.FolderPickerSubtitleFontSizeSp,
+                                weight = FontWeight.Normal,
+                                color = Tuning.SheetTextSecondary,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
             Box(
                 modifier = Modifier
@@ -636,9 +1000,9 @@ private fun FavoriteEditorRow(
                         interactionSource = removeInteraction,
                         indication = null,
                         role = Role.Button,
-                        onClickLabel = "Remove ${app.label} from Favorites",
+                        onClickLabel = removeDescription,
                     ) { onRemove() }
-                    .semantics { contentDescription = "Remove ${app.label} from Favorites" },
+                    .semantics { contentDescription = removeDescription },
                 contentAlignment = Alignment.Center,
             ) {
                 CloseGlyph(
@@ -650,7 +1014,7 @@ private fun FavoriteEditorRow(
                 modifier = Modifier
                     .width(metrics.dp(metrics.touchSizeDp(Tuning.FavoriteEditorHandleWidthDp)))
                     .fillMaxHeight()
-                    .pointerInput(app.key, metrics.scale) {
+                    .pointerInput(itemKey, metrics.scale) {
                         detectDragGestures(
                             onDragStart = { currentOnDragStart() },
                             onDragEnd = { currentOnDragEnd() },
@@ -662,7 +1026,7 @@ private fun FavoriteEditorRow(
                         )
                     }
                     .semantics {
-                        contentDescription = "Reorder ${app.label}"
+                        contentDescription = "Reorder $title"
                         stateDescription = "Item ${position + 1} of $total"
                         customActions = moveActions
                     },
@@ -684,6 +1048,7 @@ private fun AddAppRow(
     metrics: HomeMetrics,
     accent: Color,
     iconsMasked: Boolean,
+    destinationLabel: String,
     onAdd: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -698,7 +1063,7 @@ private fun AddAppRow(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Add ${app.label} to Favorites",
+                onClickLabel = "Add ${app.label} to $destinationLabel",
             ) { onAdd() }
             .padding(
                 start = metrics.dp(Tuning.FavoriteEditorCardPaddingDp),
@@ -960,7 +1325,7 @@ SettingsChevronCard(
 SettingsSectionLabel("BACKUP", metrics)
 SettingsActionCard(
     title = "Export settings",
-    subtitle = "Save all preferences and Favorites to a JSON file",
+    subtitle = "Save all preferences, Home layout and folders to a JSON file",
     icon = { ExportGlyph(Modifier.fillMaxSize(), accent) },
     metrics = metrics,
     onClick = actions.onExportSettings,
@@ -1716,7 +2081,7 @@ internal fun HiddenAppsPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Hidden apps are removed from Favorites, A-Z sections and search until you unhide them here.",
+            "Hidden apps are removed from Home, A-Z sections and search until you unhide them here.",
             metrics,
         )
         SettingsSectionLabel("HIDDEN APPS (${hiddenApps.size})", metrics)

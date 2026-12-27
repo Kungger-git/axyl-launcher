@@ -583,36 +583,38 @@ private fun SheetHeader(
             }
         }
         Spacer(Modifier.width(PressMotionSpec.HeaderToChipGapDp.dp))
-        Box(
-            modifier = Modifier
-                .size(PressMotionSpec.InfoButtonTouchDp.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = infoInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = "App info for ${session.title}",
-                ) {
-                    if (controller.open) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                        controller.dismiss { session.onInfo() }
-                    }
-                }
-                .semantics { contentDescription = "App info for ${session.title}" },
-            contentAlignment = Alignment.Center,
-        ) {
+        if (session.showInfo) {
             Box(
                 modifier = Modifier
-                    .size(PressMotionSpec.InfoButtonVisualDp.dp)
+                    .size(PressMotionSpec.InfoButtonTouchDp.dp)
                     .clip(CircleShape)
-                    .background(PressMotionSpec.InfoButtonColor),
+                    .clickable(
+                        interactionSource = infoInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "App info for ${session.title}",
+                    ) {
+                        if (controller.open) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                            controller.dismiss { session.onInfo() }
+                        }
+                    }
+                    .semantics { contentDescription = "App info for ${session.title}" },
                 contentAlignment = Alignment.Center,
             ) {
-                PressGlyphIcon(
-                    glyph = PressGlyph.Info,
-                    modifier = Modifier.size(PressMotionSpec.InfoGlyphDp.dp),
-                    color = PressMotionSpec.SheetTrailingColor,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(PressMotionSpec.InfoButtonVisualDp.dp)
+                        .clip(CircleShape)
+                        .background(PressMotionSpec.InfoButtonColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PressGlyphIcon(
+                        glyph = PressGlyph.Info,
+                        modifier = Modifier.size(PressMotionSpec.InfoGlyphDp.dp),
+                        color = PressMotionSpec.SheetTrailingColor,
+                    )
+                }
             }
         }
     }

@@ -79,6 +79,7 @@ enum class SheetPage {
     AddWidget,
     MoveWidget,
     EditFavorites,
+    FolderEditor,
     HomeSettings,
     IconPack,
     HiddenApps,
@@ -109,6 +110,8 @@ fun WidgetSheet(
     unitPx: Float,
     metrics: HomeMetrics,
     settings: LauncherSettings,
+    homeItems: List<HomeItemUi>,
+    folderEditorId: String?,
     allApps: List<AppEntry>,
     hiddenApps: List<AppEntry>,
     iconPacks: List<IconPackInfo>,
@@ -123,6 +126,8 @@ fun WidgetSheet(
     pinnedWidgets: List<PinnedWidgetInfo>,
     actions: HomeActions,
     onAppLongPress: (AppEntry) -> Unit,
+    onRequestRenameFolder: (HomeItemUi.Folder) -> Unit,
+    onRequestRemoveFolder: (HomeItemUi.Folder) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -144,6 +149,19 @@ fun WidgetSheet(
 
     var mounted by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(SheetPage.Main) }
+    var activeFolderId by remember { mutableStateOf<String?>(null) }
+    val editorFolder = remember(homeItems, activeFolderId) {
+        activeFolderId?.let { id ->
+            homeItems.filterIsInstance<HomeItemUi.Folder>().firstOrNull { it.id == id }
+        }
+    }
+
+    LaunchedEffect(mounted, page, activeFolderId, editorFolder) {
+        if (mounted && page == SheetPage.FolderEditor && editorFolder == null) {
+            activeFolderId = null
+            if (open) onDismissRequest()
+        }
+    }
 
     fun animateTopTo(target: Float, durationMs: Int, easing: androidx.compose.animation.core.Easing) {
         anim.job?.cancel()
@@ -161,6 +179,7 @@ fun WidgetSheet(
             if (!mounted) {
                 mounted = true
                 page = startPage
+                activeFolderId = if (startPage == SheetPage.FolderEditor) folderEditorId else null
                 topPx.floatValue = screenHeightPx
                 scrollState.scrollTo(0)
             }
@@ -178,6 +197,7 @@ fun WidgetSheet(
                 ) { value, _ -> topPx.floatValue = value }
                 topPx.floatValue = screenHeightPx
                 page = SheetPage.Main
+                activeFolderId = null
                 scrollState.scrollTo(0)
                 mounted = false
             }
@@ -192,8 +212,14 @@ fun WidgetSheet(
         scope.launch { scrollState.scrollTo(0) }
     }
 
+    fun openFolderEditor(folder: HomeItemUi.Folder) {
+        activeFolderId = folder.id
+        openPage(SheetPage.FolderEditor)
+    }
+
     fun parentPage(target: SheetPage): SheetPage = when (target) {
         SheetPage.IconPack, SheetPage.HiddenApps, SheetPage.IconShape -> SheetPage.HomeSettings
+        SheetPage.FolderEditor -> SheetPage.EditFavorites
         else -> SheetPage.Main
     }
 
@@ -268,8 +294,9 @@ fun WidgetSheet(
         }
     }
 
+    val pageTitle = sheetPageTitle(page, editorFolder?.name)
     AxylModalDialog(
-        paneTitle = sheetPageTitle(page),
+        paneTitle = pageTitle,
         onDismissRequest = onDismissRequest,
         dismissOnBackPress = true,
     ) {
@@ -377,12 +404,38 @@ fun WidgetSheet(
                     SheetPage.EditFavorites -> FavoritesEditorPage(
                         metrics = metrics,
                         settings = settings,
+                        homeItems = homeItems,
                         allApps = allApps,
                         iconVersion = iconVersion,
                         iconFor = iconFor,
                         actions = actions,
                         onAppLongPress = onAppLongPress,
+                        onRequestRemoveFolder = onRequestRemoveFolder,
+                        onFolderLongPress = { folder -> openFolderEditor(folder) },
                     )
+                    SheetPage.FolderEditor -> {
+                        val folder = editorFolder
+                        if (folder != null) {
+                            FolderEditorPage(
+                                metrics = metrics,
+                                settings = settings,
+                                folder = folder,
+                                allApps = allApps,
+                                iconVersion = iconVersion,
+                                iconFor = iconFor,
+                                actions = actions,
+                                onAppLongPress = onAppLongPress,
+                                onRequestRenameFolder = onRequestRenameFolder,
+                                onRequestRemoveFolder = onRequestRemoveFolder,
+                            )
+                        } else {
+                            SettingsEmptyCard(
+                                title = "Folder unavailable",
+                                body = "This folder is no longer on Home.",
+                                metrics = metrics,
+                            )
+                        }
+                    }
                     SheetPage.HomeSettings -> HomeSettingsPage(
                         metrics = metrics,
                         settings = settings,
@@ -440,6 +493,7 @@ fun WidgetSheet(
 
             SheetHeader(
                 page = page,
+                title = pageTitle,
                 metrics = metrics,
                 onBack = ::goBack,
             )
@@ -466,10 +520,10 @@ private fun launchSheetAnimation(
 @Composable
 private fun SheetHeader(
     page: SheetPage,
+    title: String,
     metrics: HomeMetrics,
     onBack: () -> Unit,
 ) {
-    val title = sheetPageTitle(page)
     val headerHeightDp = if (metrics.landscape) {
         Tuning.LandscapeSheetHeaderHeightDp
     } else {
@@ -535,12 +589,13 @@ private fun SheetHeader(
     }
 }
 
-private fun sheetPageTitle(page: SheetPage): String = when (page) {
+private fun sheetPageTitle(page: SheetPage, folderName: String? = null): String = when (page) {
     SheetPage.Main -> "Widget"
     SheetPage.Calendar -> "Calendar"
     SheetPage.AddWidget -> "Add Custom Widget"
     SheetPage.MoveWidget -> "Move Widget"
-    SheetPage.EditFavorites -> "Edit Favorites"
+    SheetPage.EditFavorites -> "Edit Home"
+    SheetPage.FolderEditor -> folderName ?: "Edit Folder"
     SheetPage.HomeSettings -> "Home Screen Settings"
     SheetPage.IconPack -> "Icon Pack"
     SheetPage.HiddenApps -> "Hidden Apps"
@@ -729,7 +784,7 @@ private fun MainSecondaryCards(
     Spacer(Modifier.height(metrics.dp(Tuning.SheetGroupGapDp)))
 
     SheetChevronRow(
-        title = "Edit Favorites",
+        title = "Edit Home",
         metrics = metrics,
         icon = { StarOutlineGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
         onClick = { onOpenPage(SheetPage.EditFavorites) },

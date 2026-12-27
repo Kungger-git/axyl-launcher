@@ -2,6 +2,7 @@ package dev.axyl.launcher.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -16,9 +17,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.util.UUID
 
 data class LauncherSettings(
+    /** Ordered Home slots: app keys and folder tokens. Persistence keeps this key for migration. */
     val favorites: List<String> = emptyList(),
+    val folders: List<AppFolder> = emptyList(),
     val favoritesSeeded: Boolean = false,
     val rolePrompted: Boolean = false,
     val calendarShowEvents: Boolean = true,
@@ -57,6 +61,7 @@ class SettingsRepository(context: Context) {
 
     private object Keys {
         val favorites = stringPreferencesKey("favorites")
+        val folders = stringPreferencesKey("folders")
         val favoritesSeeded = booleanPreferencesKey("favorites_seeded")
         val rolePrompted = booleanPreferencesKey("role_prompted")
         val calendarShowEvents = booleanPreferencesKey("calendar_show_events")
@@ -102,6 +107,7 @@ class SettingsRepository(context: Context) {
             CustomizationRules.sanitize(
                 LauncherSettings(
                     favorites = SettingsCodec.decodeList(prefs[Keys.favorites]),
+                    folders = FolderCodec.decode(prefs[Keys.folders]),
                     favoritesSeeded = prefs[Keys.favoritesSeeded] ?: false,
                     rolePrompted = prefs[Keys.rolePrompted] ?: false,
                     calendarShowEvents = prefs[Keys.calendarShowEvents] ?: true,
@@ -149,10 +155,38 @@ class SettingsRepository(context: Context) {
         }
         .distinctUntilChanged()
 
+    // ------------------------------------------------------------ Home folders and favorites
+
+    private fun readLayout(
+        prefs: Preferences,
+        hidden: Set<String> = SettingsCodec.decodeSet(prefs[Keys.hiddenApps]),
+    ): HomeLayout = HomeLayoutRules.sanitize(
+        HomeLayoutRules.fromStored(
+            slots = SettingsCodec.decodeList(prefs[Keys.favorites]),
+            folders = FolderCodec.decode(prefs[Keys.folders]),
+        ),
+        hiddenApps = hidden,
+    )
+
+    private fun MutablePreferences.writeLayout(layout: HomeLayout) {
+        this[Keys.favorites] = SettingsCodec.encodeList(HomeLayoutRules.toStored(layout))
+        this[Keys.folders] = FolderCodec.encode(layout.folders)
+    }
+
+    private suspend fun updateLayout(transform: (HomeLayout) -> HomeLayout) {
+        dataStore.edit { prefs ->
+            val hidden = SettingsCodec.decodeSet(prefs[Keys.hiddenApps])
+            val next = HomeLayoutRules.sanitize(transform(readLayout(prefs, hidden)), hidden)
+            prefs.writeLayout(next)
+            prefs[Keys.favoritesSeeded] = true
+        }
+    }
+
     suspend fun seedFavorites(keys: List<String>) {
         dataStore.edit { prefs ->
             if (prefs[Keys.favoritesSeeded] != true) {
                 prefs[Keys.favorites] = SettingsCodec.encodeList(keys)
+                prefs[Keys.folders] = FolderCodec.encode(emptyList())
                 prefs[Keys.favoritesSeeded] = true
             }
         }
@@ -189,28 +223,45 @@ class SettingsRepository(context: Context) {
     // ------------------------------------------------------------ step 4 customization
 
     suspend fun setFavorites(keys: List<String>) {
-        val encoded = SettingsCodec.encodeList(keys.map { it.trim() }.filter { it.isNotEmpty() }.distinct())
-        dataStore.edit { prefs ->
-            prefs[Keys.favorites] = encoded
-            prefs[Keys.favoritesSeeded] = true
-        }
+        updateLayout { layout -> HomeLayoutRules.reorderTopLevel(layout, keys) }
     }
 
     suspend fun addFavorite(key: String) {
         if (key.isBlank()) return
-        dataStore.edit { prefs ->
-            val current = SettingsCodec.decodeList(prefs[Keys.favorites])
-            if (key !in current) prefs[Keys.favorites] = SettingsCodec.encodeList(current + key)
-            prefs[Keys.favoritesSeeded] = true
-        }
+        updateLayout { layout -> HomeLayoutRules.addAppToHome(layout, key) }
     }
 
     suspend fun removeFavorite(key: String) {
-        dataStore.edit { prefs ->
-            val current = SettingsCodec.decodeList(prefs[Keys.favorites])
-            if (key in current) prefs[Keys.favorites] = SettingsCodec.encodeList(current - key)
-            prefs[Keys.favoritesSeeded] = true
-        }
+        if (key.isBlank()) return
+        updateLayout { layout -> HomeLayoutRules.removeAppFromHome(layout, key) }
+    }
+
+    suspend fun createFolderWithApp(
+        appKey: String,
+        name: String,
+        folderId: String = UUID.randomUUID().toString(),
+    ) {
+        updateLayout { layout -> HomeLayoutRules.addAppToNewFolder(layout, appKey, folderId, name) }
+    }
+
+    suspend fun addAppToFolder(appKey: String, folderId: String) {
+        updateLayout { layout -> HomeLayoutRules.addAppToFolder(layout, appKey, folderId) }
+    }
+
+    suspend fun removeAppFromFolder(appKey: String) {
+        updateLayout { layout -> HomeLayoutRules.removeAppFromFolder(layout, appKey) }
+    }
+
+    suspend fun removeFolder(folderId: String) {
+        updateLayout { layout -> HomeLayoutRules.removeFolder(layout, folderId) }
+    }
+
+    suspend fun renameFolder(folderId: String, name: String) {
+        updateLayout { layout -> HomeLayoutRules.renameFolder(layout, folderId, name) }
+    }
+
+    suspend fun reorderFolderApps(folderId: String, orderedKeys: List<String>) {
+        updateLayout { layout -> HomeLayoutRules.reorderFolderApps(layout, folderId, orderedKeys) }
     }
 
     suspend fun setRename(key: String, label: String?) {
@@ -229,8 +280,8 @@ class SettingsRepository(context: Context) {
             val hidden = SettingsCodec.decodeSet(prefs[Keys.hiddenApps]).toMutableSet()
             hidden += key
             prefs[Keys.hiddenApps] = SettingsCodec.encodeSet(hidden)
-            val favorites = SettingsCodec.decodeList(prefs[Keys.favorites])
-            if (key in favorites) prefs[Keys.favorites] = SettingsCodec.encodeList(favorites - key)
+            val layout = HomeLayoutRules.removeAppFromHome(readLayout(prefs, hidden), key)
+            prefs.writeLayout(HomeLayoutRules.sanitize(layout, hidden))
         }
     }
 
@@ -244,10 +295,8 @@ class SettingsRepository(context: Context) {
     suspend fun setHiddenApps(keys: Set<String>) {
         dataStore.edit { prefs ->
             prefs[Keys.hiddenApps] = SettingsCodec.encodeSet(keys)
-            val hidden = keys
-            val favorites = SettingsCodec.decodeList(prefs[Keys.favorites])
-            val kept = favorites.filter { it !in hidden }
-            if (kept.size != favorites.size) prefs[Keys.favorites] = SettingsCodec.encodeList(kept)
+            val layout = HomeLayoutRules.sanitize(readLayout(prefs, keys), keys)
+            prefs.writeLayout(layout)
         }
     }
 
@@ -383,6 +432,7 @@ class SettingsRepository(context: Context) {
         val c = ClockPreferenceRules.sanitize(clock)
         dataStore.edit { prefs ->
             prefs[Keys.favorites] = SettingsCodec.encodeList(s.favorites)
+            prefs[Keys.folders] = FolderCodec.encode(s.folders)
             prefs[Keys.favoritesSeeded] = true
             prefs[Keys.rolePrompted] = true
             prefs[Keys.calendarShowEvents] = s.calendarShowEvents

@@ -97,12 +97,13 @@ object CustomizationRules {
 
     fun sanitize(settings: LauncherSettings): LauncherSettings {
         val hidden = settings.hiddenApps.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val favorites = settings.favorites
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it !in hidden }
-            .distinct()
+        val home = HomeLayoutRules.sanitize(
+            HomeLayoutRules.fromStored(settings.favorites, settings.folders),
+            hiddenApps = hidden,
+        )
         return settings.copy(
-            favorites = favorites,
+            favorites = HomeLayoutRules.toStored(home),
+            folders = home.folders,
             renameOverrides = settings.renameOverrides
                 .mapKeys { (key, _) -> key.trim() }
                 .filterKeys { it.isNotEmpty() }

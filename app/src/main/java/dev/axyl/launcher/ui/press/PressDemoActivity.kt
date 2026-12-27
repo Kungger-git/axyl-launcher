@@ -106,7 +106,7 @@ private fun PressDemoScreen() {
                 icon = null,
                 initial = PressSheetSession.initialOf(app.label),
                 primaryActions = listOf(
-                    PressAction(PressActionIds.EditFavorites, "Edit Favorites", PressGlyph.Star),
+                    PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star),
                     PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
                     PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
                     PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
@@ -121,7 +121,7 @@ private fun PressDemoScreen() {
                 ),
                 onAction = { id ->
                     val message = when (id) {
-                        PressActionIds.EditFavorites -> "Edit Favorites"
+                        PressActionIds.EditFavorites -> "Edit Home"
                         PressActionIds.AddToFolder -> "Add to Folder"
                         PressActionIds.Uninstall -> "Uninstall ${app.label}"
                         PressActionIds.Rename -> "Rename ${app.label}"

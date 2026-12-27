@@ -381,7 +381,7 @@ private fun AppContextMenuContent(
                     Spacer(Modifier.height(metrics.dp(4f)))
                 }
                 MenuActionRow(
-                    label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                    label = if (isFavorite) "Remove from Home" else "Add to Home",
                     metrics = metrics,
                     onClick = {
                         onToggleFavorite(!isFavorite)

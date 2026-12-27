@@ -63,6 +63,7 @@ import dev.axyl.launcher.media.MediaHub
 import dev.axyl.launcher.media.AxylNotificationListener
 import dev.axyl.launcher.notifications.NotificationCenter
 import dev.axyl.launcher.ui.HomeActions
+import dev.axyl.launcher.ui.HomeItemResolver
 import dev.axyl.launcher.ui.HomeScreen
 import dev.axyl.launcher.ui.AxylTheme
 import dev.axyl.launcher.ui.clock.ClockRuntime
@@ -242,8 +243,18 @@ class MainActivity : ComponentActivity() {
                         hiddenApps = settings?.hiddenApps.orEmpty(),
                     )
                 }
-                val favorites = remember(settings?.favorites, visibleIndex.byKey) {
-                    settings?.favorites?.mapNotNull { visibleIndex.byKey[it] }.orEmpty()
+                val homeItems = remember(
+                    settings?.favorites,
+                    settings?.folders,
+                    settings?.hiddenApps,
+                    visibleIndex.byKey,
+                ) {
+                    val current = settings
+                    if (current == null) {
+                        emptyList()
+                    } else {
+                        HomeItemResolver.resolve(current, visibleIndex.byKey)
+                    }
                 }
                 val recentApps = remember(visibleIndex.all) {
                     visibleIndex.all
@@ -489,7 +500,7 @@ class MainActivity : ComponentActivity() {
                     onAddWidget = { option -> addWidget(option) },
                     onMoveWidget = { id, delta -> moveWidget(id, delta) },
                     onRemoveWidget = { id -> removeWidget(id) },
-                    onFavoritesChange = { keys ->
+                    onHomeOrderChange = { keys ->
                         scope.launch { settingsRepository.setFavorites(keys) }
                     },
                     onToggleFavorite = { entry, makeFavorite ->
@@ -500,6 +511,24 @@ class MainActivity : ComponentActivity() {
                                 settingsRepository.removeFavorite(entry.key)
                             }
                         }
+                    },
+                    onCreateFolderWithApp = { appKey, name ->
+                        scope.launch { settingsRepository.createFolderWithApp(appKey, name) }
+                    },
+                    onAddAppToFolder = { appKey, folderId ->
+                        scope.launch { settingsRepository.addAppToFolder(appKey, folderId) }
+                    },
+                    onRemoveAppFromFolder = { appKey ->
+                        scope.launch { settingsRepository.removeAppFromFolder(appKey) }
+                    },
+                    onRemoveFolder = { folderId ->
+                        scope.launch { settingsRepository.removeFolder(folderId) }
+                    },
+                    onRenameFolder = { folderId, name ->
+                        scope.launch { settingsRepository.renameFolder(folderId, name) }
+                    },
+                    onReorderFolderApps = { folderId, keys ->
+                        scope.launch { settingsRepository.reorderFolderApps(folderId, keys) }
                     },
                     onRenameApp = { key, label ->
                         scope.launch { settingsRepository.setRename(key, label) }
@@ -657,7 +686,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 HomeScreen(
-                    favorites = favorites,
+                    homeItems = homeItems,
                     index = visibleIndex,
                     recentApps = recentApps,
                     allApps = visibleIndex.all,

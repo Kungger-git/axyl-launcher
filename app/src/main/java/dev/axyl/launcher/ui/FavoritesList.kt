@@ -17,37 +17,40 @@ import dev.axyl.launcher.ui.press.PressSheetController
 
 @Composable
 fun FavoritesList(
-    favorites: List<AppEntry>,
+    items: List<HomeItemUi>,
     iconVersion: Int,
     iconFor: (String) -> ImageBitmap?,
     metrics: HomeMetrics,
     pressController: PressSheetController,
     onLaunch: (AppEntry, PressAnchor) -> Unit,
-    onLongPress: (AppEntry, PressAnchor) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
+    onFolderTap: (HomeItemUi.Folder, PressAnchor) -> Unit,
+    onFolderLongPress: (HomeItemUi.Folder, PressAnchor) -> Unit,
     modifier: Modifier = Modifier,
     iconsMasked: Boolean = false,
     notificationCounts: Map<String, Int> = emptyMap(),
     accent: Color = Color(Tuning.DefaultAccentArgb),
     portraitTopDp: Float = Tuning.FavoritesTopDp,
 ) {
-    // Re-read the cache whenever the repository reports another background icon load.
-    val rows = remember(favorites, iconVersion) { favorites.map { it to iconFor(it.key) } }
     if (!metrics.landscape) {
         Box(modifier.fillMaxSize()) {
-            rows.forEachIndexed { index, (entry, icon) ->
-                key(entry.key) {
-                    AppRow(
-                        entry = entry,
-                        icon = icon,
+            items.forEachIndexed { index, item ->
+                key("slot:${item.token}") {
+                    HomeItemSlot(
+                        item = item,
+                        iconVersion = iconVersion,
+                        iconFor = iconFor,
                         metrics = metrics,
                         labelFontSizeSp = metrics.labelSizeSp,
                         labelMaxWidthDp = Tuning.FavoriteLabelMaxWidthDp,
                         labelOffsetYDp = Tuning.FavoriteLabelOffsetYDp,
                         pressController = pressController,
-                        onTap = onLaunch,
-                        onLongPress = onLongPress,
+                        onLaunch = onLaunch,
+                        onAppLongPress = onAppLongPress,
+                        onFolderTap = onFolderTap,
+                        onFolderLongPress = onFolderLongPress,
                         iconsMasked = iconsMasked,
-                        notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
+                        notificationCounts = notificationCounts,
                         accent = accent,
                         modifier = Modifier.offset(
                             y = metrics.dp(
@@ -63,17 +66,17 @@ fun FavoritesList(
 
     // Landscape: a grid inside the primary pane; two columns of four when rows don't fit.
     val geometry = metrics.landscapeGeometry
-    val grid = remember(favorites.size, geometry, metrics.rowSpacingDp, metrics.iconSizeDp, metrics.scale) {
+    val grid = remember(items.size, geometry, metrics.rowSpacingDp, metrics.iconSizeDp, metrics.scale) {
         LandscapeLayout.favoritesGrid(
-            count = favorites.size,
+            count = items.size,
             geometry = geometry,
             rowSpacingDp = metrics.effectiveRowSpacingDp,
             iconSizeDp = metrics.iconSizeDp,
         )
     }
     Box(modifier.fillMaxSize()) {
-        rows.forEachIndexed { index, (entry, icon) ->
-            key(entry.key) {
+        items.forEachIndexed { index, item ->
+            key("slot:${item.token}") {
                 val column = grid.columnFor(index)
                 val row = grid.rowFor(index)
                 val cellLeft = LandscapeLayout.favoritesCellLeftDp(column, grid, geometry)
@@ -83,22 +86,87 @@ fun FavoritesList(
                         .offset(x = metrics.dp(cellLeft), y = metrics.dp(cellTop))
                         .width(metrics.dp(grid.columnWidthDp)),
                 ) {
-                    AppRow(
-                        entry = entry,
-                        icon = icon,
+                    HomeItemSlot(
+                        item = item,
+                        iconVersion = iconVersion,
+                        iconFor = iconFor,
                         metrics = metrics,
                         labelFontSizeSp = metrics.labelSizeSp,
                         labelMaxWidthDp = grid.labelMaxWidthDp,
                         labelOffsetYDp = Tuning.FavoriteLabelOffsetYDp,
                         pressController = pressController,
-                        onTap = onLaunch,
-                        onLongPress = onLongPress,
+                        onLaunch = onLaunch,
+                        onAppLongPress = onAppLongPress,
+                        onFolderTap = onFolderTap,
+                        onFolderLongPress = onFolderLongPress,
                         iconsMasked = iconsMasked,
-                        notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
+                        notificationCounts = notificationCounts,
                         accent = accent,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeItemSlot(
+    item: HomeItemUi,
+    iconVersion: Int,
+    iconFor: (String) -> ImageBitmap?,
+    metrics: HomeMetrics,
+    labelFontSizeSp: Float,
+    labelMaxWidthDp: Float,
+    labelOffsetYDp: Float,
+    pressController: PressSheetController,
+    onLaunch: (AppEntry, PressAnchor) -> Unit,
+    onAppLongPress: (AppEntry, PressAnchor) -> Unit,
+    onFolderTap: (HomeItemUi.Folder, PressAnchor) -> Unit,
+    onFolderLongPress: (HomeItemUi.Folder, PressAnchor) -> Unit,
+    iconsMasked: Boolean,
+    notificationCounts: Map<String, Int>,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    when (item) {
+        is HomeItemUi.App -> {
+            val entry = item.entry
+            val icon = remember(entry.key, iconVersion) { iconFor(entry.key) }
+            AppRow(
+                entry = entry,
+                icon = icon,
+                metrics = metrics,
+                labelFontSizeSp = labelFontSizeSp,
+                labelMaxWidthDp = labelMaxWidthDp,
+                labelOffsetYDp = labelOffsetYDp,
+                pressController = pressController,
+                onTap = onLaunch,
+                onLongPress = onAppLongPress,
+                iconsMasked = iconsMasked,
+                notificationCount = notificationCounts[entry.packageName]?.takeIf { it > 0 },
+                accent = accent,
+                modifier = modifier,
+            )
+        }
+        is HomeItemUi.Folder -> {
+            FolderRow(
+                folder = item,
+                iconVersion = iconVersion,
+                iconFor = iconFor,
+                metrics = metrics,
+                labelFontSizeSp = labelFontSizeSp,
+                labelMaxWidthDp = labelMaxWidthDp,
+                labelOffsetYDp = labelOffsetYDp,
+                pressController = pressController,
+                onTap = onFolderTap,
+                onLongPress = onFolderLongPress,
+                iconsMasked = iconsMasked,
+                notificationCount = HomeItemResolver
+                    .aggregateNotifications(item, notificationCounts)
+                    .takeIf { it > 0 },
+                accent = accent,
+                modifier = modifier,
+            )
         }
     }
 }

@@ -30,6 +30,10 @@ data class PressAction(
 object PressActionIds {
     const val EditFavorites = "press.edit_favorites"
     const val AddToFolder = "press.add_to_folder"
+    const val MoveToFolder = "press.move_to_folder"
+    const val MoveOutOfFolder = "press.move_out_of_folder"
+    const val EditFolder = "press.edit_folder"
+    const val RemoveFolder = "press.remove_folder"
     const val Uninstall = "press.uninstall"
     const val More = "press.more"
     const val HomeSettings = "press.home_settings"
@@ -53,6 +57,7 @@ class PressSheetSession(
     val onAction: (String) -> Unit,
     val onRename: () -> Unit = {},
     val onInfo: () -> Unit = {},
+    val showInfo: Boolean = true,
 ) {
     companion object {
         fun initialOf(title: String): String =

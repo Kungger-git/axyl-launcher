@@ -8,7 +8,7 @@ import org.json.JSONObject
  * fields fall back to defaults; malformed input returns null and leaves live settings untouched.
  */
 object SettingsBackup {
-    const val VERSION = 1
+    const val VERSION = 2
 
     data class Restored(val launcher: LauncherSettings, val clock: ClockPreferences)
 
@@ -16,6 +16,7 @@ object SettingsBackup {
         val root = JSONObject()
         root.put("version", VERSION)
         root.put("favorites", JSONArray(settings.favorites))
+        root.put("folders", FolderCodec.toJsonArray(settings.folders))
         root.put("calendarShowEvents", settings.calendarShowEvents)
         root.put("calendarShowDate", clock.showDate)
         root.put("weatherEnabled", settings.weatherEnabled)
@@ -65,6 +66,8 @@ object SettingsBackup {
                 }
             } ?: d.favorites
 
+            val folders = root.optJSONArray("folders")?.let { FolderCodec.fromJsonArray(it) } ?: d.folders
+
             val renames = root.optJSONObject("renames")?.let { obj ->
                 buildMap {
                     val keys = obj.keys()
@@ -96,6 +99,7 @@ object SettingsBackup {
 
             val decoded = LauncherSettings(
                 favorites = favorites,
+                folders = folders,
                 favoritesSeeded = true,
                 rolePrompted = true,
                 calendarShowEvents = bool("calendarShowEvents", d.calendarShowEvents),
