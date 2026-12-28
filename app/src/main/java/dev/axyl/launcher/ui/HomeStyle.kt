@@ -3,6 +3,7 @@ package dev.axyl.launcher.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
@@ -94,6 +95,14 @@ data class HomeMetrics(
                 .coerceAtLeast(Tuning.MinIconLabelGapDp)
         }
 }
+
+/** Layout mirroring rules: left-handed mode and system RTL both mirror the Home layout. */
+object HomeMirroring {
+    fun mirrored(leftHanded: Boolean, rtl: Boolean): Boolean = leftHanded xor rtl
+}
+
+/** True when the launcher UI should mirror directional glyphs for a right-to-left locale. */
+val LocalAxylRtl = staticCompositionLocalOf { false }
 
 /** Pure portrait companion geometry shared by the clock column and glance cluster. */
 object HomeCompanionLayout {

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.alarm.AlarmMath
 import dev.axyl.launcher.calendar.CalendarEvent
@@ -82,7 +83,7 @@ fun TodaySheet(
     val runtime = LocalClockRuntime.current
     val time by runtime.timeSource.state.collectAsStateWithLifecycle()
     AxylModalDialog(
-        paneTitle = "Today",
+        paneTitle = axylString(R.string.today),
         onDismissRequest = onDismiss,
         dismissOnBackPress = false,
     ) {
@@ -208,7 +209,7 @@ private fun TodaySheetContent(
                             )
                             Spacer(Modifier.height(metrics.dp(Tuning.TodaySectionGapDp)))
                         }
-                        TodaySectionTitle("WEATHER", metrics)
+                        TodaySectionTitle(axylString(R.string.weather_section), metrics)
                         WeatherTodaySection(
                             settings = settings,
                             weatherState = weatherState,
@@ -227,7 +228,7 @@ private fun TodaySheetContent(
                             .weight(1f)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        TodaySectionTitle("UPCOMING", metrics)
+                        TodaySectionTitle(axylString(R.string.upcoming_section), metrics)
                         CalendarTodaySection(
                             settings = settings,
                             events = calendarEvents,
@@ -262,7 +263,7 @@ private fun TodaySheetContent(
                         Spacer(Modifier.height(metrics.dp(Tuning.TodaySectionGapDp)))
                     }
 
-                    TodaySectionTitle("WEATHER", metrics)
+                    TodaySectionTitle(axylString(R.string.weather_section), metrics)
                     WeatherTodaySection(
                         settings = settings,
                         weatherState = weatherState,
@@ -275,7 +276,7 @@ private fun TodaySheetContent(
                     )
 
                     Spacer(Modifier.height(metrics.dp(Tuning.TodaySectionGapDp)))
-                    TodaySectionTitle("UPCOMING", metrics)
+                    TodaySectionTitle(axylString(R.string.upcoming_section), metrics)
                     CalendarTodaySection(
                         settings = settings,
                         events = calendarEvents,
@@ -304,12 +305,12 @@ private fun TodayHeader(metrics: HomeMetrics, onDone: () -> Unit) {
     ) {
         if (!metrics.mirrored) {
             Text(
-                text = "Today",
+                text = axylString(R.string.today),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetTitleFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -320,12 +321,12 @@ private fun TodayHeader(metrics: HomeMetrics, onDone: () -> Unit) {
             TodayDoneButton(metrics = metrics, onClick = onDone)
             Spacer(Modifier.weight(1f))
             Text(
-                text = "Today",
+                text = axylString(R.string.today),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetTitleFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -347,19 +348,19 @@ private fun TodayDoneButton(metrics: HomeMetrics, onClick: () -> Unit) {
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Done",
+                onClickLabel = axylString(R.string.done),
                 onClick = onClick,
             )
             .padding(horizontal = metrics.dp(Tuning.TodayDoneButtonPaddingDp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Done",
+            text = axylString(R.string.done),
             style = customTextStyle(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetChipFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.SheetChipFontSizeSp * 1.2f,
             ),
             maxLines = 1,
@@ -375,7 +376,7 @@ private fun TodaySectionTitle(text: String, metrics: HomeMetrics) {
             metrics = metrics,
             fontSizeSp = Tuning.TodaySectionTitleFontSizeSp,
             weight = FontWeight.SemiBold,
-            color = Tuning.SheetTextSecondary,
+            color = axylSecondaryText,
         ),
         modifier = Modifier.padding(
             start = metrics.dp(4f),
@@ -434,12 +435,12 @@ private fun NextAlarmCard(
 private fun RowScope.AlarmCardText(time: String, hint: String?, metrics: HomeMetrics, align: TextAlign) {
     Column(Modifier.weight(1f)) {
         Text(
-            text = "Next alarm · $time",
+            text = axylString(R.string.next_alarm, time),
             style = customTextStyle(
                 metrics = metrics,
                 fontSizeSp = Tuning.TodayBodyFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.TodayBodyLineHeightSp,
             ),
             maxLines = 1,
@@ -454,7 +455,7 @@ private fun RowScope.AlarmCardText(time: String, hint: String?, metrics: HomeMet
                     metrics = metrics,
                     fontSizeSp = Tuning.TodaySubtitleFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.TodaySubtitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -479,17 +480,17 @@ private fun WeatherTodaySection(
 ) {
     if (!settings.weatherEnabled) {
         SettingsEmptyCard(
-            title = "Weather is off",
-            body = "Turn on Weather in the Widget sheet to see current conditions here.",
+            title = axylString(R.string.weather_off_title),
+            body = axylString(R.string.weather_off_body),
             metrics = metrics,
         )
         return
     }
     if (!locationGranted) {
         SettingsAccessCard(
-            title = "Location access needed",
-            body = "Allow location so Open-Meteo can show local weather in Today.",
-            buttonLabel = "Allow Location",
+            title = axylString(R.string.location_access_needed),
+            body = axylString(R.string.location_access_today_body),
+            buttonLabel = axylString(R.string.allow_location),
             metrics = metrics,
             accent = accent,
             onClick = actions.onRequestLocationPermission,
@@ -500,15 +501,15 @@ private fun WeatherTodaySection(
     if (snapshot == null) {
         if (weatherState.loading) {
             SettingsEmptyCard(
-                title = "Updating\u2026",
-                body = "Fetching the latest conditions and forecast.",
+                title = axylString(R.string.weather_loading_title),
+                body = axylString(R.string.weather_loading_body),
                 metrics = metrics,
             )
         } else {
             SettingsEmptyCard(
-                title = "Weather unavailable",
+                title = axylString(R.string.weather_unavailable_title),
                 body = weatherState.error?.takeIf { it.isNotBlank() }
-                    ?: "Open-Meteo could not be reached. Try again in a moment.",
+                    ?: axylString(R.string.weather_unavailable_body),
                 metrics = metrics,
             )
         }
@@ -527,7 +528,7 @@ private fun WeatherTodaySection(
     val hours = WeatherMath.upcomingHours(snapshot.hourly, nowMillis, Tuning.TodayHourlyCount)
     if (hours.isNotEmpty()) {
         Spacer(Modifier.height(metrics.dp(12f)))
-        TodaySectionTitle("HOURLY", metrics)
+        TodaySectionTitle(axylString(R.string.hourly_section), metrics)
         HourlyStrip(
             hours = hours,
             settings = settings,
@@ -539,7 +540,7 @@ private fun WeatherTodaySection(
     val days = WeatherMath.nextDays(snapshot.daily, nowMillis, Tuning.TodayForecastDays)
     if (days.isNotEmpty()) {
         Spacer(Modifier.height(metrics.dp(12f)))
-        TodaySectionTitle("${Tuning.TodayForecastDays}-DAY FORECAST", metrics)
+        TodaySectionTitle(axylString(R.string.forecast_section, Tuning.TodayForecastDays), metrics)
         val todayEpoch = CalendarMath.todayEpochDay(nowMillis)
         Column(
             modifier = Modifier
@@ -579,7 +580,7 @@ private fun WeatherCurrentCard(
     ) {
         if (metrics.mirrored) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                WeatherCondition(describe = WeatherMath.describe(snapshot.weatherCode), today = today, unit = unit, metrics = metrics)
+                WeatherCondition(describe = weatherDescription(snapshot.weatherCode), today = today, unit = unit, metrics = metrics)
             }
             Spacer(Modifier.width(metrics.dp(12f)))
             WeatherCurrentTemperature(snapshot, settings, metrics, accent)
@@ -588,20 +589,20 @@ private fun WeatherCurrentCard(
                 kind = WeatherMath.kind(snapshot.weatherCode),
                 isDay = snapshot.isDay,
                 modifier = Modifier.size(metrics.dp(Tuning.TodayCurrentGlyphDp)),
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             )
         } else {
             WeatherMiniGlyph(
                 kind = WeatherMath.kind(snapshot.weatherCode),
                 isDay = snapshot.isDay,
                 modifier = Modifier.size(metrics.dp(Tuning.TodayCurrentGlyphDp)),
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             )
             Spacer(Modifier.width(metrics.dp(12f)))
             WeatherCurrentTemperature(snapshot, settings, metrics, accent)
             Spacer(Modifier.width(metrics.dp(12f)))
             Column(Modifier.weight(1f)) {
-                WeatherCondition(describe = WeatherMath.describe(snapshot.weatherCode), today = today, unit = unit, metrics = metrics)
+                WeatherCondition(describe = weatherDescription(snapshot.weatherCode), today = today, unit = unit, metrics = metrics)
             }
         }
     }
@@ -640,7 +641,7 @@ private fun WeatherCondition(
             metrics = metrics,
             fontSizeSp = Tuning.TodayConditionFontSizeSp,
             weight = FontWeight.SemiBold,
-            color = Tuning.SheetText,
+            color = axylPrimaryText,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -652,7 +653,7 @@ private fun WeatherCondition(
                 metrics = metrics,
                 fontSizeSp = Tuning.TodayHighLowFontSizeSp,
                 weight = FontWeight.Normal,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
             ),
             maxLines = 1,
             softWrap = false,
@@ -692,7 +693,7 @@ private fun HourlyStrip(
                         metrics = metrics,
                         fontSizeSp = Tuning.TodayHourlyFontSizeSp,
                         weight = FontWeight.Medium,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -702,7 +703,7 @@ private fun HourlyStrip(
                     kind = WeatherMath.kind(hour.weatherCode),
                     isDay = hour.isDay,
                     modifier = Modifier.size(metrics.dp(Tuning.TodayHourlyGlyphDp)),
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 )
                 Spacer(Modifier.height(metrics.dp(4f)))
                 Text(
@@ -711,7 +712,7 @@ private fun HourlyStrip(
                         metrics = metrics,
                         fontSizeSp = Tuning.TodayHourlyFontSizeSp,
                         weight = FontWeight.SemiBold,
-                        color = Tuning.SheetText,
+                        color = axylPrimaryText,
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -741,7 +742,7 @@ private fun DailyForecastRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -753,7 +754,7 @@ private fun DailyForecastRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -763,16 +764,16 @@ private fun DailyForecastRow(
                 kind = WeatherMath.kind(day.weatherCode),
                 isDay = true,
                 modifier = Modifier.size(metrics.dp(Tuning.TodayDailyIconDp)),
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             )
             Spacer(Modifier.width(metrics.dp(10f)))
             Text(
-                text = WeatherMath.dayLabel(day.epochDay, todayEpochDay),
+                text = weatherDayLabel(day.epochDay, todayEpochDay),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 textAlign = TextAlign.End,
@@ -780,12 +781,12 @@ private fun DailyForecastRow(
             )
         } else {
             Text(
-                text = WeatherMath.dayLabel(day.epochDay, todayEpochDay),
+                text = weatherDayLabel(day.epochDay, todayEpochDay),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 modifier = Modifier.width(metrics.dp(82f)),
@@ -794,7 +795,7 @@ private fun DailyForecastRow(
                 kind = WeatherMath.kind(day.weatherCode),
                 isDay = true,
                 modifier = Modifier.size(metrics.dp(Tuning.TodayDailyIconDp)),
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             )
             Spacer(Modifier.weight(1f))
             Text(
@@ -803,7 +804,7 @@ private fun DailyForecastRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -815,7 +816,7 @@ private fun DailyForecastRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodayBodyFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -837,30 +838,38 @@ private fun CalendarTodaySection(
 ) {
     if (!settings.calendarShowEvents) {
         SettingsEmptyCard(
-            title = "Upcoming events are off",
-            body = "Turn on Show upcoming events in the Widget sheet to see your agenda here.",
+            title = axylString(R.string.events_off_title),
+            body = axylString(R.string.events_off_body),
             metrics = metrics,
         )
         return
     }
     if (!accessGranted) {
         SettingsAccessCard(
-            title = "Calendar access needed",
-            body = "Allow Axyl to read your calendar so your agenda can appear in Today.",
-            buttonLabel = "Allow Calendar",
+            title = axylString(R.string.calendar_access_needed),
+            body = axylString(R.string.calendar_access_today_body),
+            buttonLabel = axylString(R.string.allow_calendar),
             metrics = metrics,
             accent = accent,
             onClick = actions.onRequestCalendarPermission,
         )
         return
     }
-    val groups = remember(events, nowMillis) {
-        CalendarMath.groupByDay(events, nowMillis, Tuning.TodayEventLimit)
+    val todayLabel = axylString(R.string.today)
+    val tomorrowLabel = axylString(R.string.tomorrow)
+    val groups = remember(events, nowMillis, todayLabel, tomorrowLabel) {
+        CalendarMath.groupByDay(
+            events = events,
+            nowMillis = nowMillis,
+            limit = Tuning.TodayEventLimit,
+            todayLabel = todayLabel,
+            tomorrowLabel = tomorrowLabel,
+        )
     }
     if (groups.isEmpty()) {
         SettingsEmptyCard(
-            title = "No upcoming events for the next 7 days",
-            body = "Events from your visible calendars will appear here.",
+            title = axylString(R.string.no_upcoming_events),
+            body = axylString(R.string.upcoming_events_body),
             metrics = metrics,
         )
         return
@@ -873,7 +882,7 @@ private fun CalendarTodaySection(
                 metrics = metrics,
                 fontSizeSp = Tuning.TodayDayHeaderFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
             ),
             textAlign = if (metrics.mirrored) TextAlign.End else TextAlign.Start,
             modifier = Modifier
@@ -919,6 +928,7 @@ private fun AgendaEventRow(
         allDay = event.allDay,
         hourFormat = clockPreferences.hourFormat,
         system24Hour = system24Hour,
+        allDayLabel = axylString(R.string.all_day),
     )
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -934,7 +944,7 @@ private fun AgendaEventRow(
                         metrics = metrics,
                         fontSizeSp = Tuning.TodayBodyFontSizeSp,
                         weight = FontWeight.SemiBold,
-                        color = Tuning.SheetText,
+                        color = axylPrimaryText,
                         lineHeightSp = Tuning.TodayBodyLineHeightSp,
                     ),
                     maxLines = 2,
@@ -949,7 +959,7 @@ private fun AgendaEventRow(
                             metrics = metrics,
                             fontSizeSp = Tuning.TodaySubtitleFontSizeSp,
                             weight = FontWeight.Normal,
-                            color = Tuning.SheetTextSecondary,
+                            color = axylSecondaryText,
                             lineHeightSp = Tuning.TodaySubtitleLineHeightSp,
                         ),
                         maxLines = 1,
@@ -966,7 +976,7 @@ private fun AgendaEventRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodaySubtitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -993,7 +1003,7 @@ private fun AgendaEventRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.TodaySubtitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -1006,7 +1016,7 @@ private fun AgendaEventRow(
                         metrics = metrics,
                         fontSizeSp = Tuning.TodayBodyFontSizeSp,
                         weight = FontWeight.SemiBold,
-                        color = Tuning.SheetText,
+                        color = axylPrimaryText,
                         lineHeightSp = Tuning.TodayBodyLineHeightSp,
                     ),
                     maxLines = 2,
@@ -1019,7 +1029,7 @@ private fun AgendaEventRow(
                             metrics = metrics,
                             fontSizeSp = Tuning.TodaySubtitleFontSizeSp,
                             weight = FontWeight.Normal,
-                            color = Tuning.SheetTextSecondary,
+                            color = axylSecondaryText,
                             lineHeightSp = Tuning.TodaySubtitleLineHeightSp,
                         ),
                         maxLines = 1,

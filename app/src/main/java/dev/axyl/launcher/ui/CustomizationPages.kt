@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.IconPackInfo
@@ -130,7 +132,7 @@ internal fun SettingsSectionLabel(text: String, metrics: HomeMetrics) {
             metrics = metrics,
             fontSizeSp = Tuning.SheetSectionLabelFontSizeSp,
             weight = FontWeight.SemiBold,
-            color = Tuning.SheetTextSecondary,
+            color = axylSecondaryText,
             lineHeightSp = Tuning.SheetSectionLabelFontSizeSp * 1.3f,
         ),
         modifier = Modifier.padding(
@@ -149,7 +151,7 @@ internal fun SettingsNote(text: String, metrics: HomeMetrics) {
             metrics = metrics,
             fontSizeSp = Tuning.SheetNoteFontSizeSp,
             weight = FontWeight.Normal,
-            color = Tuning.SheetTextSecondary,
+            color = axylSecondaryText,
             lineHeightSp = Tuning.SheetNoteLineHeightSp,
         ),
     )
@@ -175,7 +177,7 @@ internal fun SettingsEmptyCard(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
             ),
         )
@@ -186,7 +188,7 @@ internal fun SettingsEmptyCard(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetInfoBodyFontSizeSp,
                 weight = FontWeight.Normal,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
                 lineHeightSp = Tuning.SheetInfoBodyLineHeightSp,
             ),
         )
@@ -256,7 +258,7 @@ internal fun ChoiceChip(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetChipFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = if (selected) contentColorOn(accent) else Tuning.SheetText,
+                color = if (selected) contentColorOn(accent) else axylPrimaryText,
                 lineHeightSp = Tuning.SheetChipFontSizeSp * 1.2f,
             ).copy(fontFamily = fontFamily ?: metrics.fontFamily),
             maxLines = 1,
@@ -282,6 +284,7 @@ internal fun FavoritesEditorPage(
 ) {
     val accent = Color(settings.accentColorArgb)
     val view = LocalView.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val pitchPx = with(density) {
         metrics.dp(
@@ -344,7 +347,7 @@ internal fun FavoritesEditorPage(
         val newIndex = moved.indexOf(token)
         commit(moved)
         view.announceForAccessibility(
-            "Moved ${editorTitle(token)} to position ${newIndex + 1} of ${moved.size}",
+            context.getString(R.string.moved_item, editorTitle(token), newIndex + 1, moved.size),
         )
     }
 
@@ -426,15 +429,15 @@ internal fun FavoritesEditorPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Drag the handle to reorder apps and folders, tap × to remove an app, and long-press an app for Rename, Hide, App info or Uninstall. Removing a folder returns its apps to Home.",
+            axylString(R.string.favorites_editor_note),
             metrics,
         )
 
-        SettingsSectionLabel("HOME (${order.size})", metrics)
+        SettingsSectionLabel(axylString(R.string.home_section, order.size), metrics)
         if (order.isEmpty()) {
             SettingsEmptyCard(
-                title = "Your Home is empty",
-                body = "Add apps from the list below. They appear in this exact order on Home.",
+                title = axylString(R.string.your_home_is_empty),
+                body = axylString(R.string.your_home_is_empty_body),
                 metrics = metrics,
             )
         } else {
@@ -456,8 +459,8 @@ internal fun FavoritesEditorPage(
                                     total = order.size,
                                     dragging = draggingKey == token,
                                     dragDelta = dragDelta,
-                                    removeDescription = "Remove ${app.label} from Home",
-                                    longClickLabel = "App options for ${app.label}",
+                                    removeDescription = axylString(R.string.remove_app_from_home, app.label),
+                                    longClickLabel = axylString(R.string.app_options, app.label),
                                     onRemove = { removeItem(item) },
                                     onLongPress = { onAppLongPress(app) },
                                     onMoveUp = { moveItem(token, -1) },
@@ -476,7 +479,7 @@ internal fun FavoritesEditorPage(
                                 )
                             }
                             is HomeItemUi.Folder -> {
-                                val countLabel = "${item.apps.size} ${if (item.apps.size == 1) "app" else "apps"}"
+                                val countLabel = axylPlural(R.plurals.app_count, item.apps.size, item.apps.size)
                                 HomeEditorRow(
                                     itemKey = token,
                                     title = item.name,
@@ -487,8 +490,8 @@ internal fun FavoritesEditorPage(
                                     total = order.size,
                                     dragging = draggingKey == token,
                                     dragDelta = dragDelta,
-                                    removeDescription = "Remove ${item.name} folder from Home",
-                                    longClickLabel = "Folder options for ${item.name}",
+                                    removeDescription = axylString(R.string.remove_folder_from_home, item.name),
+                                    longClickLabel = axylString(R.string.folder_options, item.name),
                                     onRemove = { removeItem(item) },
                                     onLongPress = { onFolderLongPress(item) },
                                     onMoveUp = { moveItem(token, -1) },
@@ -516,7 +519,7 @@ internal fun FavoritesEditorPage(
             }
         }
 
-        SettingsSectionLabel("ADD APPS", metrics)
+        SettingsSectionLabel(axylString(R.string.add_apps_section), metrics)
         EditorSearchField(
             query = query,
             onQueryChange = { query = it.take(Tuning.ContextMenuRenameMaxLength) },
@@ -527,14 +530,14 @@ internal fun FavoritesEditorPage(
 
         if (candidateApps.isEmpty()) {
             SettingsEmptyCard(
-                title = "All Apps Added",
-                body = "Every visible app is already on Home. Hidden apps stay out of the list until you unhide them.",
+                title = axylString(R.string.all_apps_added),
+                body = axylString(R.string.all_apps_added_body),
                 metrics = metrics,
             )
         } else if (filteredCandidates.isEmpty()) {
             SettingsEmptyCard(
-                title = "No Matches",
-                body = "No app matches \"${query.trim()}\". Try a different name.",
+                title = axylString(R.string.no_matches),
+                body = axylString(R.string.no_app_matches, query.trim()),
                 metrics = metrics,
             )
         } else {
@@ -548,7 +551,7 @@ internal fun FavoritesEditorPage(
                             metrics = metrics,
                             accent = accent,
                             iconsMasked = iconsMasked,
-                            destinationLabel = "Home",
+                            destinationLabel = axylString(R.string.home_destination),
                             onAdd = { addItem(app.key) },
                         )
                         SettingsCardGap(metrics)
@@ -575,6 +578,7 @@ internal fun FolderEditorPage(
 ) {
     val accent = Color(settings.accentColorArgb)
     val view = LocalView.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val pitchPx = with(density) {
         metrics.dp(
@@ -610,7 +614,7 @@ internal fun FolderEditorPage(
         actions.onReorderFolderApps(folder.id, moved)
         val newIndex = moved.indexOf(key)
         view.announceForAccessibility(
-            "Moved ${editorTitle(key)} to position ${newIndex + 1} of ${moved.size}",
+            context.getString(R.string.moved_item, editorTitle(key), newIndex + 1, moved.size),
         )
     }
 
@@ -695,7 +699,7 @@ internal fun FolderEditorPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Drag the handle to reorder apps inside ${folder.name}, tap × to move an app out to Home, and long-press for Rename, Hide, App info or Uninstall. Removing the folder returns its apps to Home.",
+            axylString(R.string.folder_editor_note, folder.name),
             metrics,
         )
         Spacer(Modifier.height(metrics.dp(10f)))
@@ -704,7 +708,7 @@ internal fun FolderEditorPage(
             modifier = Modifier.fillMaxWidth(),
         ) {
             AxylSheetButton(
-                label = "Rename Folder",
+                label = axylString(R.string.rename_folder),
                 metrics = metrics,
                 accent = accent,
                 onClick = { onRequestRenameFolder(folder) },
@@ -712,7 +716,7 @@ internal fun FolderEditorPage(
             )
             Spacer(Modifier.width(metrics.dp(8f)))
             AxylSheetButton(
-                label = "Remove Folder",
+                label = axylString(R.string.remove_folder),
                 metrics = metrics,
                 accent = Tuning.ContextMenuDestructive,
                 onClick = { onRequestRemoveFolder(folder) },
@@ -720,11 +724,11 @@ internal fun FolderEditorPage(
             )
         }
 
-        SettingsSectionLabel("APPS IN ${folder.name.uppercase()} (${order.size})", metrics)
+        SettingsSectionLabel(axylString(R.string.apps_in_folder_section, folder.name.uppercase(), order.size), metrics)
         if (order.isEmpty()) {
             SettingsEmptyCard(
-                title = "Folder is empty",
-                body = "Add apps from the list below or remove this folder.",
+                title = axylString(R.string.folder_is_empty),
+                body = axylString(R.string.folder_is_empty_body),
                 metrics = metrics,
             )
         } else {
@@ -743,8 +747,8 @@ internal fun FolderEditorPage(
                             total = order.size,
                             dragging = draggingKey == key,
                             dragDelta = dragDelta,
-                            removeDescription = "Move ${app.label} out of ${folder.name}",
-                            longClickLabel = "App options for ${app.label}",
+                            removeDescription = axylString(R.string.move_app_out_of_folder, app.label, folder.name),
+                            longClickLabel = axylString(R.string.app_options, app.label),
                             onRemove = { removeApp(key) },
                             onLongPress = { onAppLongPress(app) },
                             onMoveUp = { moveApp(key, -1) },
@@ -766,7 +770,7 @@ internal fun FolderEditorPage(
             }
         }
 
-        SettingsSectionLabel("ADD APPS", metrics)
+        SettingsSectionLabel(axylString(R.string.add_apps_section), metrics)
         EditorSearchField(
             query = query,
             onQueryChange = { query = it.take(Tuning.ContextMenuRenameMaxLength) },
@@ -777,14 +781,14 @@ internal fun FolderEditorPage(
 
         if (candidateApps.isEmpty()) {
             SettingsEmptyCard(
-                title = "All Apps in Folder",
-                body = "Every visible app is already in ${folder.name}.",
+                title = axylString(R.string.all_apps_in_folder),
+                body = axylString(R.string.all_apps_in_folder_body, folder.name),
                 metrics = metrics,
             )
         } else if (filteredCandidates.isEmpty()) {
             SettingsEmptyCard(
-                title = "No Matches",
-                body = "No app matches \"${query.trim()}\". Try a different name.",
+                title = axylString(R.string.no_matches),
+                body = axylString(R.string.no_app_matches, query.trim()),
                 metrics = metrics,
             )
         } else {
@@ -827,12 +831,12 @@ private fun EditorSearchField(
     ) {
         if (query.isEmpty()) {
             Text(
-                text = "Search apps",
+                text = axylString(R.string.search_apps),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 modifier = Modifier.padding(
                     horizontal = metrics.dp(Tuning.FavoriteEditorSearchHorizontalPaddingDp),
@@ -847,7 +851,7 @@ private fun EditorSearchField(
                 metrics = metrics,
                 fontSizeSp = Tuning.FavoriteEditorSearchFontSizeSp,
                 weight = FontWeight.Medium,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
             cursorBrush = SolidColor(accent),
             modifier = Modifier
@@ -893,10 +897,12 @@ private fun HomeEditorRow(
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val positionDescription = axylString(R.string.item_position, position + 1, total)
+    val reorderDescription = axylString(R.string.reorder_item, title)
     val moveActions = buildList {
         if (position > 0) {
             add(
-                CustomAccessibilityAction("Move up") {
+                CustomAccessibilityAction(axylString(R.string.move_up)) {
                     currentOnMoveUp()
                     true
                 },
@@ -904,7 +910,7 @@ private fun HomeEditorRow(
         }
         if (position < total - 1) {
             add(
-                CustomAccessibilityAction("Move down") {
+                CustomAccessibilityAction(axylString(R.string.move_down)) {
                     currentOnMoveDown()
                     true
                 },
@@ -948,7 +954,7 @@ private fun HomeEditorRow(
                     .fillMaxHeight()
                     .then(longPressModifier)
                     .semantics(mergeDescendants = true) {
-                        stateDescription = "Item ${position + 1} of $total"
+                        stateDescription = positionDescription
                         customActions = moveActions
                     }
                     .padding(
@@ -965,7 +971,7 @@ private fun HomeEditorRow(
                             metrics = metrics,
                             fontSizeSp = Tuning.FavoriteEditorLabelFontSizeSp,
                             weight = FontWeight.Medium,
-                            color = Tuning.SheetText,
+                            color = axylPrimaryText,
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -978,7 +984,7 @@ private fun HomeEditorRow(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.FolderPickerSubtitleFontSizeSp,
                                 weight = FontWeight.Normal,
-                                color = Tuning.SheetTextSecondary,
+                                color = axylSecondaryText,
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -1002,7 +1008,7 @@ private fun HomeEditorRow(
             ) {
                 CloseGlyph(
                     modifier = Modifier.size(metrics.dp(Tuning.FavoriteEditorRemoveGlyphSizeDp)),
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 )
             }
             Box(
@@ -1021,15 +1027,15 @@ private fun HomeEditorRow(
                         )
                     }
                     .semantics {
-                        contentDescription = "Reorder $title"
-                        stateDescription = "Item ${position + 1} of $total"
+                        contentDescription = reorderDescription
+                        stateDescription = positionDescription
                         customActions = moveActions
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 DragHandleGlyph(
                     modifier = Modifier.size(metrics.dp(Tuning.FavoriteEditorGlyphSizeDp)),
-                    color = if (dragging) accent else Tuning.SheetTextSecondary,
+                    color = if (dragging) accent else axylSecondaryText,
                 )
             }
         }
@@ -1058,7 +1064,7 @@ private fun AddAppRow(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Add ${app.label} to $destinationLabel",
+                onClickLabel = axylString(R.string.add_app_to_destination, app.label, destinationLabel),
             ) { onAdd() }
             .padding(
                 start = metrics.dp(Tuning.FavoriteEditorCardPaddingDp),
@@ -1077,7 +1083,7 @@ private fun AddAppRow(
                 metrics = metrics,
                 fontSizeSp = Tuning.FavoriteEditorLabelFontSizeSp,
                 weight = FontWeight.Medium,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
             maxLines = 1,
             softWrap = false,
@@ -1178,49 +1184,50 @@ private fun HomeSettingsLeftColumn(
     onOpenWidgets: () -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
+    val context = LocalContext.current
     val selectedPackLabel = iconPacks.firstOrNull { it.packageName == settings.iconPackPackage }?.label
-        ?: if (settings.iconPackPackage.isEmpty()) "System icons" else "System icons (selected pack unavailable)"
-SettingsNote("All options apply live and persist across restarts.", metrics)
-SettingsSectionLabel("WIDGETS", metrics)
+        ?: if (settings.iconPackPackage.isEmpty()) axylString(R.string.system_icons) else axylString(R.string.system_icons_pack_unavailable)
+SettingsNote(axylString(R.string.settings_live_note), metrics)
+SettingsSectionLabel(axylString(R.string.widgets_section), metrics)
 SettingsChevronCard(
-    title = "Widgets",
-    subtitle = "Add, move or remove pinned widgets",
+    title = axylString(R.string.widgets_title),
+    subtitle = axylString(R.string.widgets_subtitle),
     metrics = metrics,
     onClick = onOpenWidgets,
 )
 SettingsCardGap(metrics)
 
-SettingsSectionLabel("LAYOUT", metrics)
+SettingsSectionLabel(axylString(R.string.layout_section), metrics)
 SliderSettingCard(
-    title = "Icon size",
+    title = axylString(R.string.icon_size),
     value = settings.iconSizeDp,
     valueRange = Tuning.IconSizeMinDp..Tuning.IconSizeMaxDp,
     step = Tuning.SliderStepDp,
     accent = accent,
     metrics = metrics,
-    formatValue = { "${formatDecimal(it, 0)} dp" },
+    formatValue = { context.getString(R.string.dp_value, formatDecimal(it, 0)) },
     onValueChange = actions.onIconSizeChange,
 )
 SettingsCardGap(metrics)
 SliderSettingCard(
-    title = "Row spacing",
+    title = axylString(R.string.row_spacing),
     value = settings.rowSpacingDp,
     valueRange = Tuning.RowSpacingMinDp..Tuning.RowSpacingMaxDp,
     step = Tuning.SliderRowSpacingStepDp,
     accent = accent,
     metrics = metrics,
-    formatValue = { "${formatDecimal(it, 1)} dp" },
+    formatValue = { context.getString(R.string.dp_value, formatDecimal(it, 1)) },
     onValueChange = actions.onRowSpacingChange,
 )
 SettingsCardGap(metrics)
 SliderSettingCard(
-    title = "Label size",
+    title = axylString(R.string.label_size),
     value = settings.labelSizeSp,
     valueRange = Tuning.LabelSizeMinSp..Tuning.LabelSizeMaxSp,
     step = Tuning.SliderStepSp,
     accent = accent,
     metrics = metrics,
-    formatValue = { "${formatDecimal(it, 1)} sp" },
+    formatValue = { context.getString(R.string.sp_value, formatDecimal(it, 1)) },
     onValueChange = actions.onLabelSizeChange,
 )
 SettingsCardGap(metrics)
@@ -1229,23 +1236,23 @@ SettingsCardGap(metrics)
 FontCard(settings = settings, accent = accent, metrics = metrics, onFontChange = actions.onFontChange)
 SettingsCardGap(metrics)
 SettingsChevronCard(
-    title = "Icon pack",
+    title = axylString(R.string.icon_pack),
     subtitle = selectedPackLabel,
     metrics = metrics,
     onClick = onOpenIconPack,
 )
 
-SettingsSectionLabel("APPEARANCE", metrics)
+SettingsSectionLabel(axylString(R.string.appearance_section), metrics)
 SettingsChevronCard(
-    title = "Icon shape",
-    subtitle = settings.iconShape.title,
+    title = axylString(R.string.icon_shape),
+    subtitle = iconShapeTitle(settings.iconShape),
     metrics = metrics,
     onClick = onOpenIconShape,
 )
 SettingsCardGap(metrics)
 SettingsToggleCard(
-    title = "Tinted icons",
-    subtitle = "Tint monochrome icon layers with the accent color",
+    title = axylString(R.string.tinted_icons),
+    subtitle = axylString(R.string.tinted_icons_subtitle),
     checked = settings.tintedIcons,
     accent = accent,
     metrics = metrics,
@@ -1262,32 +1269,42 @@ private fun HomeSettingsRightColumn(
     onOpenHiddenApps: () -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
-SettingsSectionLabel("GESTURES", metrics)
+    val context = LocalContext.current
+SettingsSectionLabel(axylString(R.string.gestures_section), metrics)
 SliderSettingCard(
-    title = "Wave amplitude",
+    title = axylString(R.string.wave_amplitude),
     value = settings.waveAmplitudeDp,
     valueRange = Tuning.WaveAmplitudeMinSettingDp..Tuning.WaveAmplitudeMaxSettingDp,
     step = Tuning.SliderStepDp,
     accent = accent,
     metrics = metrics,
-    formatValue = { "${formatDecimal(it, 0)} dp" },
+    formatValue = { context.getString(R.string.dp_value, formatDecimal(it, 0)) },
     onValueChange = actions.onWaveAmplitudeChange,
 )
 SettingsCardGap(metrics)
 SliderSettingCard(
-    title = "Wave width",
+    title = axylString(R.string.wave_width),
     value = settings.waveWidthDp,
     valueRange = Tuning.WaveWidthMinDp..Tuning.WaveWidthMaxDp,
     step = Tuning.SliderStepDp,
     accent = accent,
     metrics = metrics,
-    formatValue = { "${formatDecimal(it, 0)} dp" },
+    formatValue = { context.getString(R.string.dp_value, formatDecimal(it, 0)) },
     onValueChange = actions.onWaveWidthChange,
 )
 SettingsCardGap(metrics)
 SettingsToggleCard(
-    title = "Haptics",
-    subtitle = "Vibrate on letter changes and long presses",
+    title = axylString(R.string.text_contrast),
+    subtitle = axylString(R.string.text_contrast_subtitle),
+    checked = settings.textContrast,
+    accent = accent,
+    metrics = metrics,
+    onCheckedChange = actions.onTextContrastChange,
+)
+SettingsCardGap(metrics)
+SettingsToggleCard(
+    title = axylString(R.string.haptics),
+    subtitle = axylString(R.string.haptics_subtitle),
     checked = settings.hapticsEnabled,
     accent = accent,
     metrics = metrics,
@@ -1295,8 +1312,8 @@ SettingsToggleCard(
 )
 SettingsCardGap(metrics)
 SettingsToggleCard(
-    title = "Left-handed mode",
-    subtitle = "Mirror the home screen layout",
+    title = axylString(R.string.left_handed_mode),
+    subtitle = axylString(R.string.left_handed_subtitle),
     checked = settings.leftHanded,
     accent = accent,
     metrics = metrics,
@@ -1304,18 +1321,18 @@ SettingsToggleCard(
 )
 SettingsCardGap(metrics)
 SettingsToggleCard(
-    title = "Double-tap to lock",
-    subtitle = "Double-tap the Home background to turn off the screen",
+    title = axylString(R.string.double_tap_lock),
+    subtitle = axylString(R.string.double_tap_lock_subtitle),
     checked = settings.doubleTapToLock,
     accent = accent,
     metrics = metrics,
     onCheckedChange = actions.onDoubleTapToLockChange,
 )
 
-SettingsSectionLabel("APPS", metrics)
+SettingsSectionLabel(axylString(R.string.apps_section), metrics)
 SettingsToggleCard(
-    title = "Lock Hidden Apps",
-    subtitle = "Require screen lock to open hidden apps",
+    title = axylString(R.string.lock_hidden_apps),
+    subtitle = axylString(R.string.lock_hidden_apps_subtitle),
     checked = settings.lockHiddenApps,
     accent = accent,
     metrics = metrics,
@@ -1323,24 +1340,24 @@ SettingsToggleCard(
 )
 SettingsCardGap(metrics)
 SettingsChevronCard(
-    title = "Hidden apps",
-    subtitle = if (hiddenApps.isEmpty()) "No hidden apps" else "${hiddenApps.size} hidden",
+    title = axylString(R.string.hidden_apps_title),
+    subtitle = if (hiddenApps.isEmpty()) axylString(R.string.no_hidden_apps) else axylString(R.string.hidden_apps_count, hiddenApps.size),
     metrics = metrics,
     onClick = onOpenHiddenApps,
 )
 
-SettingsSectionLabel("BACKUP", metrics)
+SettingsSectionLabel(axylString(R.string.backup_section), metrics)
 SettingsActionCard(
-    title = "Export settings",
-    subtitle = "Save all preferences, Home layout and folders to a JSON file",
+    title = axylString(R.string.export_settings),
+    subtitle = axylString(R.string.export_settings_subtitle),
     icon = { ExportGlyph(Modifier.fillMaxSize(), accent) },
     metrics = metrics,
     onClick = actions.onExportSettings,
 )
 SettingsCardGap(metrics)
 SettingsActionCard(
-    title = "Import settings",
-    subtitle = "Restore preferences from a JSON backup",
+    title = axylString(R.string.import_settings),
+    subtitle = axylString(R.string.import_settings_subtitle),
     icon = { ImportGlyph(Modifier.fillMaxSize(), accent) },
     metrics = metrics,
     onClick = actions.onImportSettings,
@@ -1385,7 +1402,7 @@ private fun SliderSettingCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 modifier = Modifier.weight(1f),
@@ -1463,6 +1480,8 @@ internal fun AxylSlider(
     val snappedValue = CustomizationRules.snap(value, min, max, step)
     val decreased = CustomizationRules.stepValue(snappedValue, -1, min, max, step)
     val increased = CustomizationRules.stepValue(snappedValue, 1, min, max, step)
+    val decreaseLabel = axylString(R.string.decrease_label, label)
+    val increaseLabel = axylString(R.string.increase_label, label)
     Canvas(
         modifier = modifier
             .height(metrics.dp(metrics.touchSizeDp(Tuning.SliderHeightDp)))
@@ -1482,7 +1501,7 @@ internal fun AxylSlider(
                 val actions = buildList {
                     if (decreased < snappedValue - 0.0001f) {
                         add(
-                            CustomAccessibilityAction("Decrease $label") {
+                            CustomAccessibilityAction(decreaseLabel) {
                                 currentOnValueChange(decreased)
                                 currentOnFinished()
                                 true
@@ -1491,7 +1510,7 @@ internal fun AxylSlider(
                     }
                     if (increased > snappedValue + 0.0001f) {
                         add(
-                            CustomAccessibilityAction("Increase $label") {
+                            CustomAccessibilityAction(increaseLabel) {
                                 currentOnValueChange(increased)
                                 currentOnFinished()
                                 true
@@ -1580,12 +1599,12 @@ private fun AccentColorCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "Accent color",
+                text = axylString(R.string.accent_color),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 modifier = Modifier.weight(1f),
@@ -1609,6 +1628,7 @@ private fun AccentColorCard(
             Tuning.AccentPresets.forEach { option ->
                 val color = Color(option.argb)
                 val selected = option.argb == settings.accentColorArgb
+                val optionDescription = axylString(R.string.accent_option, option.name)
                 val interactionSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
@@ -1618,9 +1638,9 @@ private fun AccentColorCard(
                             interactionSource = interactionSource,
                             indication = null,
                             role = Role.RadioButton,
-                            onClickLabel = "Use ${option.name} accent",
+                            onClickLabel = axylString(R.string.use_accent, option.name),
                         ) { onAccentChange(option.argb) }
-                        .semantics { contentDescription = "${option.name} accent" },
+                        .semantics { contentDescription = optionDescription },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -1676,12 +1696,12 @@ private fun FontCard(
             ),
     ) {
         Text(
-            text = "Font",
+            text = axylString(R.string.font),
             style = customTextStyle(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                 weight = FontWeight.Medium,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
             ),
         )
@@ -1744,7 +1764,7 @@ private fun SettingsToggleCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -1757,7 +1777,7 @@ private fun SettingsToggleCard(
                         metrics = metrics,
                         fontSizeSp = Tuning.SheetRowSubtitleFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                         lineHeightSp = Tuning.SheetRowSubtitleLineHeightSp,
                     ),
                 )
@@ -1803,7 +1823,7 @@ private fun SettingsChevronCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -1816,7 +1836,7 @@ private fun SettingsChevronCard(
                         metrics = metrics,
                         fontSizeSp = Tuning.SheetRowSubtitleFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                         lineHeightSp = Tuning.SheetRowSubtitleLineHeightSp,
                     ),
                     maxLines = 1,
@@ -1828,7 +1848,7 @@ private fun SettingsChevronCard(
         ChevronGlyph(
             expanded = false,
             modifier = Modifier.size(metrics.dp(Tuning.SheetChevronSizeDp)),
-            color = Tuning.SheetText,
+            color = axylPrimaryText,
         )
     }
 }
@@ -1874,7 +1894,7 @@ private fun SettingsActionCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -1886,7 +1906,7 @@ private fun SettingsActionCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetNoteFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetNoteLineHeightSp,
                 ),
             )
@@ -1912,20 +1932,20 @@ internal fun IconPackPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Icon packs with an ADW-style appfilter.xml replace matching app icons. Apps not in the pack keep their system icon.",
+            axylString(R.string.icon_pack_note),
             metrics,
         )
         if (settings.iconPackPackage.isNotEmpty() && !packInstalled) {
             Spacer(Modifier.height(metrics.dp(Tuning.SheetSubpageNoteGapDp)))
             SettingsNote(
-                "The previously selected pack is no longer installed, so system icons are in use.",
+                axylString(R.string.icon_pack_unavailable),
                 metrics,
             )
         }
-        SettingsSectionLabel("INSTALLED PACKS", metrics)
+        SettingsSectionLabel(axylString(R.string.installed_packs_section), metrics)
         SimpleSelectableRow(
-            title = "System icons",
-            subtitle = "Default Android app icons",
+            title = axylString(R.string.system_icons),
+            subtitle = axylString(R.string.system_icon_subtitle),
             selected = effectiveSelected.isEmpty(),
             accent = accent,
             metrics = metrics,
@@ -1945,8 +1965,8 @@ internal fun IconPackPage(
         if (iconPacks.isEmpty()) {
             Spacer(Modifier.height(metrics.dp(12f)))
             SettingsEmptyCard(
-                title = "No icon packs installed",
-                body = "Install any ADW/Nova/GO-compatible icon pack; it will appear here and can be applied immediately.",
+                title = axylString(R.string.no_icon_packs_title),
+                body = axylString(R.string.no_icon_packs_body),
                 metrics = metrics,
             )
         }
@@ -2000,7 +2020,7 @@ private fun SimpleSelectableRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -2012,7 +2032,7 @@ private fun SimpleSelectableRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetNoteFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetNoteLineHeightSp,
                 ),
                 maxLines = 1,
@@ -2037,13 +2057,13 @@ internal fun IconShapePage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Choose the mask applied to app icons across Home, search, menus and lists. System keeps each icon's original rendering.",
+            axylString(R.string.icon_shape_note),
             metrics,
         )
-        SettingsSectionLabel("ICON SHAPE", metrics)
+        SettingsSectionLabel(axylString(R.string.icon_shape_section), metrics)
         IconShape.entries.forEachIndexed { index, shape ->
             SimpleSelectableRow(
-                title = shape.title,
+                title = iconShapeTitle(shape),
                 subtitle = iconShapeSubtitle(shape),
                 selected = settings.iconShape == shape,
                 accent = accent,
@@ -2054,8 +2074,8 @@ internal fun IconShapePage(
         }
         Spacer(Modifier.height(metrics.dp(Tuning.SheetGroupGapDp)))
         SettingsToggleCard(
-            title = "Tinted icons",
-            subtitle = "Use the API 33 monochrome layer tinted with the accent color; icons without one keep their normal icon.",
+            title = axylString(R.string.tinted_icons),
+            subtitle = axylString(R.string.tinted_icons_shape_subtitle),
             checked = settings.tintedIcons,
             accent = accent,
             metrics = metrics,
@@ -2065,11 +2085,20 @@ internal fun IconShapePage(
     }
 }
 
+@Composable
 private fun iconShapeSubtitle(shape: IconShape): String = when (shape) {
-    IconShape.System -> "Keep each app's original icon shape"
-    IconShape.RoundedSquare -> "Soft rounded corners"
-    IconShape.Squircle -> "Continuous rounded square"
-    IconShape.Circle -> "Circular mask"
+    IconShape.System -> axylString(R.string.shape_system_subtitle)
+    IconShape.RoundedSquare -> axylString(R.string.shape_rounded_square_subtitle)
+    IconShape.Squircle -> axylString(R.string.shape_squircle_subtitle)
+    IconShape.Circle -> axylString(R.string.shape_circle_subtitle)
+}
+
+@Composable
+private fun iconShapeTitle(shape: IconShape): String = when (shape) {
+    IconShape.System -> axylString(R.string.shape_system_title)
+    IconShape.RoundedSquare -> axylString(R.string.shape_rounded_square_title)
+    IconShape.Squircle -> axylString(R.string.shape_squircle_title)
+    IconShape.Circle -> axylString(R.string.shape_circle_title)
 }
 
 @Composable
@@ -2088,14 +2117,14 @@ internal fun HiddenAppsPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Hidden apps are removed from Home, A-Z sections and search until you unhide them here.",
+            axylString(R.string.hidden_apps_note),
             metrics,
         )
-        SettingsSectionLabel("HIDDEN APPS (${hiddenApps.size})", metrics)
+        SettingsSectionLabel(axylString(R.string.hidden_apps_section, hiddenApps.size), metrics)
         if (hiddenApps.isEmpty()) {
             SettingsEmptyCard(
-                title = "No hidden apps",
-                body = "Long-press an app on Home or in a letter list, then choose Hide. It will be listed here.",
+                title = axylString(R.string.no_hidden_apps_title),
+                body = axylString(R.string.no_hidden_apps_body),
                 metrics = metrics,
             )
         } else {
@@ -2126,7 +2155,7 @@ internal fun HiddenAppsPage(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.FavoriteEditorLabelFontSizeSp,
                                 weight = FontWeight.Medium,
-                                color = Tuning.SheetText,
+                                color = axylPrimaryText,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -2143,13 +2172,13 @@ internal fun HiddenAppsPage(
                                     interactionSource = interactionSource,
                                     indication = null,
                                     role = Role.Button,
-                                    onClickLabel = "Unhide ${app.label}",
+                                    onClickLabel = axylString(R.string.unhide_app, app.label),
                                 ) { actions.onUnhideApp(app.key) }
                                 .padding(horizontal = metrics.dp(14f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "Unhide",
+                                text = axylString(R.string.unhide),
                                 style = customTextStyle(
                                     metrics = metrics,
                                     fontSizeSp = Tuning.SheetSectionLabelFontSizeSp,

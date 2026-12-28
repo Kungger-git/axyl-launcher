@@ -280,11 +280,13 @@ object WeatherMath {
         epochDay: Long,
         todayEpochDay: Long,
         locale: Locale = Locale.US,
+        todayLabel: String = "Today",
+        tomorrowLabel: String = "Tomorrow",
     ): String {
         val diff = epochDay - todayEpochDay
         return when (diff) {
-            0L -> "Today"
-            1L -> "Tomorrow"
+            0L -> todayLabel
+            1L -> tomorrowLabel
             else -> LocalDate.ofEpochDay(epochDay).dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
         }
     }

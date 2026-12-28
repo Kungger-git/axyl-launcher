@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.ui.press.PressAnchor
@@ -240,7 +241,7 @@ private fun LauncherRows(
     val iconTint = Tuning.TextPrimary
 
     LauncherRow(
-        title = "Recently Installed",
+        title = axylString(R.string.recently_installed),
         metrics = metrics,
         labelStyle = labelStyle,
         rowWidthDp = launcherRowWidthDp,
@@ -272,7 +273,7 @@ private fun LauncherRows(
                     .height(metrics.dp(metrics.effectiveRowSpacingDp)),
             ) {
                 Text(
-                    text = "No recently installed apps",
+                    text = axylString(R.string.no_recent_apps),
                     style = hintStyle,
                     maxLines = 1,
                     softWrap = false,
@@ -310,7 +311,7 @@ private fun LauncherRows(
     }
 
     LauncherRow(
-        title = "Home Screen Settings",
+        title = axylString(R.string.home_screen_settings),
         metrics = metrics,
         labelStyle = labelStyle,
         rowWidthDp = launcherRowWidthDp,

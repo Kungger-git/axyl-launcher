@@ -43,6 +43,7 @@ data class LauncherSettings(
     val waveWidthDp: Float = Tuning.WaveSigmaDp,
     val hapticsEnabled: Boolean = true,
     val leftHanded: Boolean = false,
+    val textContrast: Boolean = false,
     // Step 5: AppWidgetHost ids pinned to Axyl's widget page (device-local, never imported).
     val pinnedWidgetIds: List<Int> = emptyList(),
     // Tier A/B: notification dots, icon appearance and privacy gestures.
@@ -87,6 +88,7 @@ class SettingsRepository(context: Context) {
         val waveWidthDp = floatPreferencesKey("wave_width_dp")
         val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
         val leftHanded = booleanPreferencesKey("left_handed")
+        val textContrast = booleanPreferencesKey("text_contrast")
         val pinnedWidgets = stringPreferencesKey("pinned_widgets")
         val showNotificationDots = booleanPreferencesKey("show_notification_dots")
         val iconShape = stringPreferencesKey("icon_shape")
@@ -127,6 +129,7 @@ class SettingsRepository(context: Context) {
                     waveWidthDp = prefs[Keys.waveWidthDp] ?: defaults.waveWidthDp,
                     hapticsEnabled = prefs[Keys.hapticsEnabled] ?: defaults.hapticsEnabled,
                     leftHanded = prefs[Keys.leftHanded] ?: defaults.leftHanded,
+                    textContrast = prefs[Keys.textContrast] ?: defaults.textContrast,
                     pinnedWidgetIds = SettingsCodec.decodeList(prefs[Keys.pinnedWidgets])
                         .mapNotNull { it.toIntOrNull() },
                     showNotificationDots = prefs[Keys.showNotificationDots] ?: defaults.showNotificationDots,
@@ -364,6 +367,10 @@ class SettingsRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.leftHanded] = enabled }
     }
 
+    suspend fun setTextContrast(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.textContrast] = enabled }
+    }
+
     suspend fun setShowNotificationDots(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[Keys.showNotificationDots] = enabled }
     }
@@ -457,6 +464,7 @@ class SettingsRepository(context: Context) {
             prefs[Keys.waveWidthDp] = s.waveWidthDp
             prefs[Keys.hapticsEnabled] = s.hapticsEnabled
             prefs[Keys.leftHanded] = s.leftHanded
+            prefs[Keys.textContrast] = s.textContrast
             prefs[Keys.showNotificationDots] = s.showNotificationDots
             prefs[Keys.iconShape] = s.iconShape.storageKey
             prefs[Keys.tintedIcons] = s.tintedIcons

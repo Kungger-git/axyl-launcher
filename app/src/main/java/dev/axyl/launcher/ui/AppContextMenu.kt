@@ -45,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.AppShortcut
@@ -77,7 +78,7 @@ fun AppContextMenu(
     startRenaming: Boolean = false,
 ) {
     AxylModalDialog(
-        paneTitle = "App options for ${app.label}",
+        paneTitle = axylString(R.string.pane_app_options, app.label),
         onDismissRequest = onDismiss,
         dismissOnBackPress = false,
     ) {
@@ -223,7 +224,7 @@ private fun AppContextMenuContent(
                             metrics = metrics,
                             fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                             weight = FontWeight.SemiBold,
-                            color = Tuning.SheetText,
+                            color = axylPrimaryText,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -235,14 +236,14 @@ private fun AppContextMenuContent(
                             metrics = metrics,
                             fontSizeSp = Tuning.SheetNoteFontSizeSp,
                             weight = FontWeight.Normal,
-                            color = Tuning.SheetTextSecondary,
+                            color = axylSecondaryText,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (app.isSecondaryProfile) {
                         Text(
-                            text = "${app.profileLabel ?: Tuning.ProfileDefaultLabel} profile",
+                            text = axylString(R.string.profile_label, app.profileLabel ?: axylString(R.string.profile_default_label)),
                             style = menuTextStyle(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.SheetNoteFontSizeSp,
@@ -274,12 +275,12 @@ private fun AppContextMenuContent(
                 ) {
                     if (!metrics.landscape) {
                         Text(
-                            text = "Rename app",
+                            text = axylString(R.string.rename_app),
                             style = menuTextStyle(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.SheetSectionLabelFontSizeSp,
                                 weight = FontWeight.Medium,
-                                color = Tuning.SheetTextSecondary,
+                                color = axylSecondaryText,
                             ),
                         )
                         Spacer(Modifier.height(metrics.dp(8f)))
@@ -308,7 +309,7 @@ private fun AppContextMenuContent(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.ContextMenuRowFontSizeSp,
                                 weight = FontWeight.Medium,
-                                color = Tuning.SheetText,
+                                color = axylPrimaryText,
                             ),
                             cursorBrush = SolidColor(accent),
                             modifier = Modifier
@@ -323,7 +324,7 @@ private fun AppContextMenuContent(
                     ) {
                         if (isRenamed) {
                             MenuTextButton(
-                                label = "Reset",
+                                label = axylString(R.string.reset),
                                 metrics = metrics,
                                 primary = false,
                                 onClick = {
@@ -335,7 +336,7 @@ private fun AppContextMenuContent(
                         }
                         Spacer(Modifier.weight(1f))
                         MenuTextButton(
-                            label = "Cancel",
+                            label = axylString(R.string.cancel),
                             metrics = metrics,
                             primary = false,
                             onClick = {
@@ -345,7 +346,7 @@ private fun AppContextMenuContent(
                         )
                         Spacer(Modifier.width(metrics.dp(8f)))
                         MenuTextButton(
-                            label = "Save",
+                            label = axylString(R.string.save),
                             metrics = metrics,
                             primary = true,
                             accent = accent,
@@ -381,7 +382,7 @@ private fun AppContextMenuContent(
                     Spacer(Modifier.height(metrics.dp(4f)))
                 }
                 MenuActionRow(
-                    label = if (isFavorite) "Remove from Home" else "Add to Home",
+                    label = if (isFavorite) axylString(R.string.remove_from_home) else axylString(R.string.add_to_home),
                     metrics = metrics,
                     onClick = {
                         onToggleFavorite(!isFavorite)
@@ -389,7 +390,7 @@ private fun AppContextMenuContent(
                     },
                 )
                 MenuActionRow(
-                    label = "Rename",
+                    label = axylString(R.string.rename),
                     metrics = metrics,
                     onClick = {
                         draft = app.label
@@ -397,7 +398,7 @@ private fun AppContextMenuContent(
                     },
                 )
                 MenuActionRow(
-                    label = "Hide",
+                    label = axylString(R.string.hide),
                     metrics = metrics,
                     onClick = {
                         onHide()
@@ -405,7 +406,7 @@ private fun AppContextMenuContent(
                     },
                 )
                 MenuActionRow(
-                    label = "App info",
+                    label = axylString(R.string.app_info),
                     metrics = metrics,
                     onClick = {
                         onAppInfo()
@@ -413,7 +414,7 @@ private fun AppContextMenuContent(
                     },
                 )
                 MenuActionRow(
-                    label = "Uninstall",
+                    label = axylString(R.string.uninstall),
                     metrics = metrics,
                     destructive = true,
                     onClick = {
@@ -460,7 +461,7 @@ private fun MenuShortcutRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.ContextMenuShortcutFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -495,7 +496,7 @@ private fun MenuActionRow(
                 metrics = metrics,
                 fontSizeSp = Tuning.ContextMenuRowFontSizeSp,
                 weight = FontWeight.Medium,
-                color = if (destructive) Tuning.ContextMenuDestructive else Tuning.SheetText,
+                color = if (destructive) Tuning.ContextMenuDestructive else axylPrimaryText,
             ),
             maxLines = 1,
         )
@@ -531,7 +532,7 @@ private fun MenuTextButton(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetInfoBodyFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = if (primary) contentColorOn(accent) else Tuning.SheetText,
+                color = if (primary) contentColorOn(accent) else axylPrimaryText,
             ),
             maxLines = 1,
         )

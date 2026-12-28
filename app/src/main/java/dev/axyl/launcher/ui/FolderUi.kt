@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.notifications.NotificationRules
@@ -159,9 +160,10 @@ fun FolderRow(
     val count = notificationCount?.takeIf { it > 0 }
     val notificationText = count?.let { NotificationRules.formatCount(it) }
     val appCount = folder.apps.size
-    val onClickLabel = buildString {
-        append("Open ${folder.name} folder, $appCount ${if (appCount == 1) "app" else "apps"}")
-        if (notificationText != null) append(", $notificationText unread notifications")
+    val onClickLabel = if (notificationText != null) {
+        axylPlural(R.plurals.open_folder_description_unread, appCount, folder.name, appCount, notificationText)
+    } else {
+        axylPlural(R.plurals.open_folder_description, appCount, folder.name, appCount)
     }
     val label: @Composable () -> Unit = {
         Text(
@@ -211,7 +213,7 @@ fun FolderRow(
         state = pressState,
         nudgeDirection = nudgeDirection,
         onClickLabel = onClickLabel,
-        onLongClickLabel = "Folder options for ${folder.name}",
+        onLongClickLabel = axylString(R.string.folder_options, folder.name),
         accent = accent,
         pillFillsBounds = true,
         applyTransform = false,
@@ -449,7 +451,9 @@ private fun FolderPanelHeader(
     onDismiss: () -> Unit,
 ) {
     val count = folder.apps.size
-    val countLabel = "$count ${if (count == 1) "app" else "apps"}"
+    val countLabel = axylPlural(R.plurals.app_count, count, count)
+    val editDescription = axylString(R.string.edit_folder_description, folder.name)
+    val closeDescription = axylString(R.string.close_folder_description, folder.name)
     val title: @Composable RowScope.() -> Unit = {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -458,7 +462,7 @@ private fun FolderPanelHeader(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderPanelHeaderTitleFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -471,7 +475,7 @@ private fun FolderPanelHeader(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderPanelHeaderCountFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -489,14 +493,14 @@ private fun FolderPanelHeader(
                     interactionSource = editInteraction,
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = "Edit ${folder.name} folder",
+                    onClickLabel = editDescription,
                 ) { onEdit() }
                 .padding(horizontal = metrics.dp(10f))
-                .semantics { contentDescription = "Edit ${folder.name} folder" },
+                .semantics { contentDescription = editDescription },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Edit",
+                text = axylString(R.string.edit),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderDialogButtonFontSizeSp,
@@ -515,14 +519,14 @@ private fun FolderPanelHeader(
                     interactionSource = closeInteraction,
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = "Close ${folder.name} folder",
+                    onClickLabel = closeDescription,
                 ) { onDismiss() }
-                .semantics { contentDescription = "Close ${folder.name} folder" },
+                .semantics { contentDescription = closeDescription },
             contentAlignment = Alignment.Center,
         ) {
             CloseGlyph(
                 modifier = Modifier.size(metrics.dp(Tuning.FolderPanelActionGlyphDp)),
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
             )
         }
     }
@@ -578,9 +582,9 @@ private fun FolderAppCell(
     val count = notificationCount?.takeIf { it > 0 }
     val notificationText = count?.let { NotificationRules.formatCount(it) }
     val onClickLabel = if (notificationText != null) {
-        "Open ${entry.label}, $notificationText unread notifications"
+        axylString(R.string.open_app_unread, entry.label, notificationText)
     } else {
-        "Open ${entry.label}"
+        axylString(R.string.open_app, entry.label)
     }
     val pressModifier = Modifier.pressAndHold(
         key = "folder-app:${entry.key}",
@@ -589,7 +593,7 @@ private fun FolderAppCell(
         onLongPress = { anchor -> onLongPress(anchor) },
         state = pressState,
         onClickLabel = onClickLabel,
-        onLongClickLabel = "App options for ${entry.label}",
+        onLongClickLabel = axylString(R.string.app_options, entry.label),
         accent = accent,
     )
     Column(

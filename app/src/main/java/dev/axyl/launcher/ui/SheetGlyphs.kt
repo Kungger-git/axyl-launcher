@@ -40,7 +40,12 @@ private fun DrawScope.iconStroke(widthGrid: Float = Tuning.SheetIconGridStroke):
 
 @Composable
 fun BackGlyph(modifier: Modifier = Modifier, color: Color = Tuning.TextPrimary) {
-    Canvas(modifier) {
+    val rtl = LocalAxylRtl.current
+    Canvas(
+        modifier.graphicsLayer {
+            scaleX = if (rtl) -1f else 1f
+        },
+    ) {
         val u = size.minDimension / 24f
         val path = Path().apply {
             moveTo(14.5f * u, 6f * u)

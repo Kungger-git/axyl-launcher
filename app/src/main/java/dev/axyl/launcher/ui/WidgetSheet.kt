@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.IconPackInfo
@@ -430,8 +431,8 @@ fun WidgetSheet(
                             )
                         } else {
                             SettingsEmptyCard(
-                                title = "Folder unavailable",
-                                body = "This folder is no longer on Home.",
+                                title = axylString(R.string.folder_unavailable),
+                                body = axylString(R.string.folder_unavailable_body),
                                 metrics = metrics,
                             )
                         }
@@ -553,7 +554,7 @@ private fun SheetHeader(
                 fontSizeSp = Tuning.SheetTitleFontSizeSp,
                 lineHeightSp = Tuning.SheetTitleLineHeightSp,
                 weight = FontWeight.Bold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
             maxLines = 1,
             softWrap = false,
@@ -577,30 +578,31 @@ private fun SheetHeader(
                         interactionSource = interactionSource,
                         indication = null,
                         role = Role.Button,
-                        onClickLabel = "Back to Widget",
+                        onClickLabel = axylString(R.string.back_to_widget),
                     ) { onBack() },
                 contentAlignment = Alignment.Center,
             ) {
                 BackGlyph(
                     modifier = Modifier.size(metrics.dp(Tuning.SheetBackIconSizeDp)),
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 )
             }
         }
     }
 }
 
+@Composable
 private fun sheetPageTitle(page: SheetPage, folderName: String? = null): String = when (page) {
-    SheetPage.Main -> "Widget"
-    SheetPage.Calendar -> "Calendar"
-    SheetPage.AddWidget -> "Add Custom Widget"
-    SheetPage.MoveWidget -> "Move Widget"
-    SheetPage.EditFavorites -> "Edit Home"
-    SheetPage.FolderEditor -> folderName ?: "Edit Folder"
-    SheetPage.HomeSettings -> "Home Screen Settings"
-    SheetPage.IconPack -> "Icon Pack"
-    SheetPage.HiddenApps -> "Hidden Apps"
-    SheetPage.IconShape -> "Icon Shape"
+    SheetPage.Main -> axylString(R.string.widget)
+    SheetPage.Calendar -> axylString(R.string.widget_sheet_calendar)
+    SheetPage.AddWidget -> axylString(R.string.widget_sheet_add)
+    SheetPage.MoveWidget -> axylString(R.string.widget_sheet_move)
+    SheetPage.EditFavorites -> axylString(R.string.widget_sheet_edit_home)
+    SheetPage.FolderEditor -> folderName ?: axylString(R.string.edit_folder)
+    SheetPage.HomeSettings -> axylString(R.string.widget_sheet_home_settings)
+    SheetPage.IconPack -> axylString(R.string.widget_sheet_icon_pack)
+    SheetPage.HiddenApps -> axylString(R.string.widget_sheet_hidden_apps)
+    SheetPage.IconShape -> axylString(R.string.widget_sheet_icon_shape)
 }
 
 @Composable
@@ -675,30 +677,30 @@ private fun MainPrimaryCards(
     onOpenClockPicker: () -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
-    val calendarSubtitle = if (settings.calendarShowEvents) "Show upcoming events" else "Off"
+    val calendarSubtitle = if (settings.calendarShowEvents) axylString(R.string.show_upcoming_events) else axylString(R.string.calendar_subtitle_off)
     SheetChevronRow(
-        title = "Clock Style",
+        title = axylString(R.string.widget_sheet_clock_style),
         metrics = metrics,
-        icon = { ClockGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { ClockGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         onClick = onOpenClockPicker,
     )
     CardSpacer(metrics)
     SheetChevronRow(
-        title = "Calendar",
+        title = axylString(R.string.widget_sheet_calendar),
         subtitle = calendarSubtitle,
         metrics = metrics,
-        icon = { CalendarGlyph(Modifier.fillMaxSize(), Tuning.SheetText, metrics.sp(Tuning.SheetCalendarNumberFontSizeSp), metrics.fontFamily) },
+        icon = { CalendarGlyph(Modifier.fillMaxSize(), axylPrimaryText, metrics.sp(Tuning.SheetCalendarNumberFontSizeSp), metrics.fontFamily) },
         onClick = { onOpenPage(SheetPage.Calendar) },
     )
     CardSpacer(metrics)
     SheetToggleRow(
-        title = "Weather",
-        subtitle = "Location, Temperature units",
+        title = axylString(R.string.widget_sheet_weather),
+        subtitle = axylString(R.string.weather_subtitle),
         metrics = metrics,
         checked = settings.weatherEnabled,
         onCheckedChange = actions.onWeatherEnabledChange,
         accent = accent,
-        icon = { WeatherGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { WeatherGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
     )
     if (settings.weatherEnabled) {
         CardSpacer(metrics)
@@ -706,9 +708,9 @@ private fun MainPrimaryCards(
         if (!weatherLocationGranted) {
             CardSpacer(metrics)
             SettingsAccessCard(
-                title = "Location access needed",
-                body = "Allow location so Open-Meteo can show local weather on Home.",
-                buttonLabel = "Allow Location",
+                title = axylString(R.string.location_access_needed),
+                body = axylString(R.string.location_access_home_body),
+                buttonLabel = axylString(R.string.allow_location),
                 metrics = metrics,
                 accent = accent,
                 onClick = actions.onRequestLocationPermission,
@@ -717,16 +719,16 @@ private fun MainPrimaryCards(
     }
     CardSpacer(metrics)
     SheetChevronRow(
-        title = "Add Custom Widget",
+        title = axylString(R.string.widget_sheet_add),
         metrics = metrics,
-        icon = { WidgetGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { WidgetGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         onClick = { onOpenPage(SheetPage.AddWidget) },
     )
     CardSpacer(metrics)
     SheetChevronRow(
-        title = "Move Widget",
+        title = axylString(R.string.widget_sheet_move),
         metrics = metrics,
-        icon = { MoveGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { MoveGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         onClick = { onOpenPage(SheetPage.MoveWidget) },
     )
     CardSpacer(metrics)
@@ -742,30 +744,30 @@ private fun MainSecondaryCards(
 ) {
     val accent = Color(settings.accentColorArgb)
     SheetToggleRow(
-        title = "Show Media Player",
-        subtitle = "While playing music",
+        title = axylString(R.string.show_media_player),
+        subtitle = axylString(R.string.while_playing_music),
         metrics = metrics,
         checked = settings.mediaPlayerEnabled,
         onCheckedChange = actions.onMediaPlayerEnabledChange,
         accent = accent,
-        icon = { PlayGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { PlayGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
     )
     CardSpacer(metrics)
     SheetToggleRow(
-        title = "Show Notification Dots",
-        subtitle = "Badges for apps with notifications",
+        title = axylString(R.string.show_notification_dots),
+        subtitle = axylString(R.string.notification_dots_subtitle),
         metrics = metrics,
         checked = settings.showNotificationDots,
         onCheckedChange = actions.onShowNotificationDotsChange,
         accent = accent,
-        icon = { BellGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { BellGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
     )
     if ((settings.mediaPlayerEnabled || settings.showNotificationDots) && !mediaAccessGranted) {
         CardSpacer(metrics)
         SettingsAccessCard(
-            title = "Notification access needed",
-            body = "Allow notification access so Axyl can show media controls and app notification dots.",
-            buttonLabel = "Allow Access",
+            title = axylString(R.string.notification_access_needed),
+            body = axylString(R.string.notification_access_body),
+            buttonLabel = axylString(R.string.allow_access),
             metrics = metrics,
             accent = accent,
             onClick = actions.onRequestNotificationAccess,
@@ -773,28 +775,28 @@ private fun MainSecondaryCards(
     }
     CardSpacer(metrics)
     SheetToggleRow(
-        title = "Show Battery Percentage",
+        title = axylString(R.string.show_battery_percentage),
         subtitle = null,
         metrics = metrics,
         checked = settings.batteryPercentageEnabled,
         onCheckedChange = actions.onBatteryPercentageChange,
         accent = accent,
-        icon = { BatteryGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { BatteryGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
     )
 
     Spacer(Modifier.height(metrics.dp(Tuning.SheetGroupGapDp)))
 
     SheetChevronRow(
-        title = "Edit Home",
+        title = axylString(R.string.widget_sheet_edit_home),
         metrics = metrics,
-        icon = { StarOutlineGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { StarOutlineGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         onClick = { onOpenPage(SheetPage.EditFavorites) },
     )
     CardSpacer(metrics)
     SheetChevronRow(
-        title = "Home Screen Settings",
+        title = axylString(R.string.widget_sheet_home_settings),
         metrics = metrics,
-        icon = { SlidersGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+        icon = { SlidersGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         onClick = { onOpenPage(SheetPage.HomeSettings) },
     )
 }
@@ -846,7 +848,7 @@ private fun SheetChevronRow(
         ChevronGlyph(
             expanded = false,
             modifier = Modifier.size(metrics.dp(Tuning.SheetChevronSizeDp)),
-            color = Tuning.SheetText,
+            color = axylPrimaryText,
         )
     }
 }
@@ -925,7 +927,7 @@ private fun SheetRowText(
                 },
                 lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
             maxLines = 1,
             softWrap = false,
@@ -940,7 +942,7 @@ private fun SheetRowText(
                     fontSizeSp = Tuning.SheetRowSubtitleFontSizeSp,
                     lineHeightSp = Tuning.SheetRowSubtitleLineHeightSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 modifier = if (metrics.landscape) {
                     Modifier

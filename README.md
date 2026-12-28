@@ -6,8 +6,11 @@ transparent over the live wallpaper with edge-to-edge white system bars.
 
 Axyl implements the full five-step launcher plus the Tier A/B enhancements: universal
 search with a live calculator, app notification dots, app shortcut context menus, the
-Today sheet (alarm, weather, agenda), widget polish, double-tap-to-lock, swipe-up
-search, hidden-app lock, icon shapes/tinted icons, and guarded work-profile support.
+Today sheet (alarm, weather, agenda), a swipeable widget page beside Home, a persisted
+Text contrast option, string resources ready for translation, RTL-safe mirrored layouts,
+double-tap-to-lock, swipe-up search, hidden-app lock, icon shapes/tinted icons, and
+guarded work-profile support. See [ROADMAP.md](ROADMAP.md) for completed phases and the
+deferred publication checklist.
 
 ## Requirements
 
@@ -45,8 +48,14 @@ The JVM test suite (`testDebugUnitTest`) covers the launcher logic without a dev
 search matching/ranking, the hand-written calculator parser, settings-shortcut filtering,
 widget provider filtering/sizing, notification dot filtering/formatting, shortcut label
 fallback, weather/alarm/calendar math, profile-key helpers, icon shape/tint rules,
-backup round-trip/default handling, and landscape scale/geometry/inset/rail/touch-target
-rules. Instrumented and device checks are manual.
+backup round-trip/default handling (including Text contrast), RTL/left-handed mirroring,
+and landscape scale/geometry/inset/rail/touch-target rules. Instrumented and device
+checks are manual or run on a connected device.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `./build.sh` on pushes to `main` and pull
+requests: unit tests, signed R8 release build, signature verification and manifest checks.
+CI uses an ephemeral release key generated on the runner; no repository signing secrets
+are required or exposed.
 
 On first launch Axyl asks once, through `RoleManager`, to become the default Home app.
 If the prompt was declined, pick Axyl manually under Settings → Apps → Choose default
@@ -159,15 +168,19 @@ synced scrim. Home Screen Settings has a Widgets row that opens the widget sheet
 Clock Style, Calendar, Weather, Add Custom Widget, Move Widget, Show Media Player, Show
 Notification Dots, Show Battery Percentage, Edit Home and Home Screen Settings.
 
-- **Clock Style:** Classic, Bold, Light and Wide presets; System / 12-hour / 24-hour time
-  format (System follows the device setting; both formats omit AM/PM).
+- **Clock Style:** Terminal, Stacked, Thin, Editorial, Word, Prompt, Analog, Kaiju,
+  Orbital, CLI Readout and Split numeral styles (removed presets remain renderable for
+  existing installs); System / 12-hour / 24-hour time format (System follows the device
+  setting; both formats omit AM/PM).
 - **Home Screen Settings:** icon size, row spacing, label size, nine accent colors
   (Ember default plus eight alternates), font (Nunito, Sans, Serif, Mono), icon pack
-  discovery (ADW/Nova/GO/LauncherPro-style theme intents), wave amplitude/width, haptics,
-  left-handed mirroring, icon shape, tinted icons, double-tap to lock, lock hidden apps,
-  hidden-app management, and JSON backup export/import.
+  discovery (ADW/Nova/GO/LauncherPro-style theme intents), wave amplitude/width,
+  Text contrast (default off), haptics, left-handed mirroring, icon shape, tinted icons,
+  double-tap to lock, lock hidden apps, hidden-app management, and JSON backup
+  export/import.
 - **Left-handed mode** mirrors the Home layout, sheet pages, Today sheet, search results
-  and app rows.
+  and app rows. System RTL mirrors the layout too, with `HomeMirroring` combining
+  left-handed mode and RTL exclusively so the two do not cancel each other.
 - **Backup:** a versioned JSON file stores preferences and favorites. Missing fields fall
   back to defaults, malformed input is rejected without touching live settings, and
   pinned widget IDs stay device-local (never exported/imported).
@@ -292,6 +305,25 @@ Notification Dots, Show Battery Percentage, Edit Home and Home Screen Settings.
   not disturbed), so multi-profile behavior is compiled and unit-tested but not
   device-verified. See `apps/AppKeys.kt`, `apps/ProfileHandles.kt` and `apps/AppRepository.kt`.
 
+### Accessibility, localization and RTL
+
+- **Text contrast** (default off) is persisted in settings and backup/restore. It keeps
+  the default Ember dark glass look but lifts primary/secondary text and glyphs to
+  `TextHighContrastPrimary`/`TextHighContrastSecondary`; every sheet, overlay, editor and
+  Home surface reads the live `axylPrimaryText`/`axylSecondaryText` colors.
+- **Font scale and targets:** layout helpers honor the system font scale (glance stacking,
+  folder columns, sheet wrapping), and interactive controls keep at least 48 dp touch
+  targets with content descriptions and custom accessibility actions.
+- **Strings:** user-facing copy lives in `app/src/main/res/values/strings.xml`, accessed
+  from Compose via `axylString`/`axylPlural` (`ui/AxylStrings.kt`) or `Context.getString`
+  in non-composable code. The launch vocabulary is English-only; pure domain formatting
+  helpers keep English defaults for unit tests while UI callers pass localized labels.
+  Manifest labels (`Press & Hold Demo`, notification listener) are string resources.
+- **RTL:** the manifest declares `supportsRtl="true"`; Home switches layouts using
+  `HomeMirroring.mirrored(leftHanded, rtl)`, start/end padding and alignment are used for
+  translated surfaces, and directional back/chevron glyphs mirror under RTL via
+  `LocalAxylRtl`. Emoji/arrows are avoided in resources in favor of text and vector glyphs.
+
 ## Permissions, privacy and network use
 
 Axyl declares only the permissions its features need, and runtime/special access is
@@ -364,11 +396,16 @@ app/src/main/java/dev/axyl/launcher/
   ui/LandscapeLayout.kt    pure safe-inset/two-pane/rail/overlay/favorites landscape geometry
   ui/SheetMath.kt          sheet/scrim geometry helpers
   ui/RailCanvas.kt, ui/RailMath.kt   A-Z wave scrubber
-  ui/HomeStyle.kt          design-viewport scaling, shadow, text style
-  ui/AxylFont.kt, ui/AxylTheme.kt, ui/Glyphs.kt, ui/SheetGlyphs.kt, ui/Step5Glyphs.kt, ui/TierGlyphs.kt
+  ui/HomeStyle.kt          design-viewport scaling, shadow, text style, mirroring/RTL local
+  ui/AxylStrings.kt        resource lookup helpers for Compose strings/plurals
+  ui/LocalizedText.kt      localized weather, day, temperature unit and settings labels
+  ui/AxylFont.kt, ui/AxylTheme.kt (Ember palette + live Text contrast colors),
+  ui/Glyphs.kt, ui/SheetGlyphs.kt, ui/Step5Glyphs.kt, ui/TierGlyphs.kt
 app/src/test/java/dev/axyl/launcher/   JVM unit tests (existing + TierATest.kt + TierBTest.kt)
-app/src/main/res/          manifest resources, theme, adaptive icon vectors, device_admin.xml
+app/src/main/res/          strings.xml, manifest resources, theme, adaptive icon vectors, device_admin.xml
 app/src/main/res/font/nunito_variable.ttf
+.github/workflows/ci.yml   CI: tests, signed release build, signature and manifest checks
+ROADMAP.md                 completed phases, next/deferred work and scope notes
 licenses/Nunito-OFL.txt
 ```
 

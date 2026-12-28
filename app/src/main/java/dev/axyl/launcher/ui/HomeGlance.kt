@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarMath
@@ -128,7 +129,7 @@ fun BoxScope.HomeGlance(
                 interactionSource = glanceInteraction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Open Today",
+                onClickLabel = axylString(R.string.open_today),
                 onClick = { onOpenToday() },
             )
         } else {
@@ -170,13 +171,13 @@ fun BoxScope.HomeGlance(
         if (showWeather) {
             Spacer(Modifier.height(metrics.dp(Tuning.GlanceDescGapDp)))
             val description = when {
-                snapshot != null -> WeatherMath.describe(snapshot.weatherCode)
-                weatherState.loading -> "Updating…"
+                snapshot != null -> weatherDescription(snapshot.weatherCode)
+                weatherState.loading -> axylString(R.string.weather_updating_short)
                 else -> when (weatherState.error) {
-                    "Location unavailable" -> "No location"
-                    "Location permission needed" -> "Location off"
-                    "Weather unavailable" -> "Offline"
-                    else -> weatherState.error?.takeIf { it.isNotBlank() } ?: "Unavailable"
+                    "Location unavailable" -> axylString(R.string.no_location)
+                    "Location permission needed" -> axylString(R.string.location_off)
+                    "Weather unavailable" -> axylString(R.string.offline)
+                    else -> weatherState.error?.takeIf { it.isNotBlank() } ?: axylString(R.string.unavailable)
                 }
             }
             Text(
@@ -192,6 +193,8 @@ fun BoxScope.HomeGlance(
         if (showEvents) {
             Spacer(Modifier.height(metrics.dp(Tuning.GlanceEventsGapDp)))
             val shown = calendarEvents.take(Tuning.GlanceEventLimit)
+            val allDayLabel = axylString(R.string.all_day)
+            val tomorrowLabel = axylString(R.string.tomorrow)
             shown.forEachIndexed { index, event ->
                 if (index > 0) Spacer(Modifier.height(metrics.dp(Tuning.GlanceEventRowGapDp)))
                 Row(
@@ -206,6 +209,8 @@ fun BoxScope.HomeGlance(
                                 hourFormat = clockPreferences.hourFormat,
                                 system24Hour = system24Hour,
                                 nowMillis = nowMillis,
+                                allDayLabel = allDayLabel,
+                                tomorrowLabel = tomorrowLabel,
                             ),
                             style = eventStyle,
                             maxLines = 1,
@@ -225,6 +230,8 @@ fun BoxScope.HomeGlance(
                                 hourFormat = clockPreferences.hourFormat,
                                 system24Hour = system24Hour,
                                 nowMillis = nowMillis,
+                                allDayLabel = allDayLabel,
+                                tomorrowLabel = tomorrowLabel,
                             ),
                             style = eventStyle,
                             maxLines = 1,
@@ -284,18 +291,14 @@ private fun RadarWeatherPill(
     }
     val dewC = snapshot?.dewPointC
     val dewText = dewC?.let {
-        "DP ${WeatherMath.formatShortTemperature(it, settings.weatherUnit)}"
+        axylString(R.string.dew_point_short, WeatherMath.formatShortTemperature(it, settings.weatherUnit))
     }
-    val spoken = buildString {
-        append("Weather ")
-        append(tempText)
-        if (snapshot != null) append(", ${WeatherMath.describe(snapshot.weatherCode)}")
-        if (dewC != null) {
-            val unit = settings.weatherUnit.symbol
-            append(", dew point ${WeatherMath.convert(dewC, settings.weatherUnit)}$unit")
-        }
-        if (state.loading) append(", updating")
-    }
+    val spoken = axylString(
+        R.string.weather_spoken_accessible,
+        tempText,
+        weatherDescription(snapshot?.weatherCode ?: 0),
+        if (dewC != null) WeatherMath.formatTemperature(dewC, settings.weatherUnit) else "",
+    )
     val shape = RoundedCornerShape(metrics.dp(Tuning.GlancePillCornerDp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -341,7 +344,7 @@ private fun BatteryBadge(percent: Int, metrics: HomeMetrics, style: androidx.com
             modifier = Modifier.size(metrics.dp(Tuning.GlanceBatteryGlyphDp)),
             color = Tuning.TextPrimary,
         )
-        Text(text = "$percent%", style = style, maxLines = 1, softWrap = false)
+        Text(text = axylString(R.string.percent_value, percent), style = style, maxLines = 1, softWrap = false)
     }
 }
 
@@ -488,7 +491,7 @@ fun MediaCard(
         if (art != null) {
             Image(
                 bitmap = art,
-                contentDescription = "Album art",
+                contentDescription = axylString(R.string.album_art),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(artSize)
@@ -504,7 +507,7 @@ fun MediaCard(
             ) {
                 MusicNoteGlyph(
                     modifier = Modifier.size(metrics.dp(Tuning.MediaCardArtSizeDp * 0.5f)),
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 )
             }
         }
@@ -516,7 +519,7 @@ fun MediaCard(
                     metrics = metrics,
                     fontSizeSp = Tuning.MediaCardTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.MediaCardTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -524,12 +527,12 @@ fun MediaCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = media.artist.ifBlank { if (media.isPlaying) "Now playing" else "Paused" },
+                text = media.artist.ifBlank { if (media.isPlaying) axylString(R.string.now_playing) else axylString(R.string.paused) },
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.MediaCardArtistFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.MediaCardArtistLineHeightSp,
                 ),
                 maxLines = 1,
@@ -544,17 +547,17 @@ fun MediaCard(
         ) {
             if (media.canPrevious) {
                 MediaCircleButton(
-                    label = "Previous track",
+                    label = axylString(R.string.previous_track),
                     metrics = metrics,
                     sizeDp = Tuning.MediaCardButtonSizeDp,
                     background = Tuning.MediaCardControlBackground,
                     onClick = onPrevious,
                 ) {
-                    PreviousGlyph(Modifier.size(metrics.dp(Tuning.MediaCardGlyphDp)), Tuning.SheetText)
+                    PreviousGlyph(Modifier.size(metrics.dp(Tuning.MediaCardGlyphDp)), axylPrimaryText)
                 }
             }
             MediaCircleButton(
-                label = if (media.isPlaying) "Pause" else "Play",
+                label = if (media.isPlaying) axylString(R.string.pause) else axylString(R.string.play),
                 metrics = metrics,
                 sizeDp = Tuning.MediaCardPlayButtonDp,
                 background = accent,
@@ -568,13 +571,13 @@ fun MediaCard(
             }
             if (media.canNext) {
                 MediaCircleButton(
-                    label = "Next track",
+                    label = axylString(R.string.next_track),
                     metrics = metrics,
                     sizeDp = Tuning.MediaCardButtonSizeDp,
                     background = Tuning.MediaCardControlBackground,
                     onClick = onNext,
                 ) {
-                    NextGlyph(Modifier.size(metrics.dp(Tuning.MediaCardGlyphDp)), Tuning.SheetText)
+                    NextGlyph(Modifier.size(metrics.dp(Tuning.MediaCardGlyphDp)), axylPrimaryText)
                 }
             }
         }

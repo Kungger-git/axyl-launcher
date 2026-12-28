@@ -77,7 +77,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
+import dev.axyl.launcher.ui.axylPrimaryText
+import dev.axyl.launcher.ui.axylString
+import dev.axyl.launcher.ui.axylSecondaryText
 
 /**
  * Renders the action sheet whenever [PressSheetController.session] is set. Place this above the
@@ -387,6 +391,7 @@ private fun PressActionSheet(
         )
 
         // Sheet panel: translation is applied in layout offset, alpha fade for reduced motion.
+        val sheetPaneTitle = axylString(R.string.press_actions_for, session.title)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -411,7 +416,7 @@ private fun PressActionSheet(
                     ),
                 )
                 .background(PressMotionSpec.SheetColor)
-                .semantics { paneTitle = "Actions for ${session.title}" },
+                .semantics { paneTitle = sheetPaneTitle },
         ) {
             Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(PressMotionSpec.SheetTopPaddingDp.dp))
@@ -480,6 +485,8 @@ private fun SheetHeader(
     controller: PressSheetController,
     haptics: HapticFeedback,
 ) {
+    val renameLabel = axylString(R.string.rename_item, session.title)
+    val infoLabel = axylString(R.string.app_info_for, session.title)
     val pencilInteraction = remember { MutableInteractionSource() }
     val infoInteraction = remember { MutableInteractionSource() }
     Row(
@@ -519,7 +526,7 @@ private fun SheetHeader(
                     Text(
                         text = session.initial,
                         style = TextStyle(
-                            color = PressMotionSpec.SheetTitleColor,
+                            color = axylPrimaryText,
                             fontSize = PressMotionSpec.HeaderInitialFontSizeSp.sp,
                             fontWeight = FontWeight.Bold,
                         ),
@@ -532,7 +539,7 @@ private fun SheetHeader(
             Text(
                 text = session.title,
                 style = TextStyle(
-                    color = PressMotionSpec.SheetTitleColor,
+                    color = axylPrimaryText,
                     fontSize = PressMotionSpec.HeaderNameFontSizeSp.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
@@ -550,20 +557,20 @@ private fun SheetHeader(
                         interactionSource = pencilInteraction,
                         indication = null,
                         role = Role.Button,
-                        onClickLabel = "Rename ${session.title}",
+                        onClickLabel = renameLabel,
                     ) {
                         if (controller.open) {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             controller.dismiss { session.onRename() }
                         }
                     }
-                    .semantics { contentDescription = "Rename ${session.title}" },
+                    .semantics { contentDescription = renameLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 PressGlyphIcon(
                     glyph = PressGlyph.Pencil,
                     modifier = Modifier.size(PressMotionSpec.HeaderPencilDp.dp),
-                    color = PressMotionSpec.SheetTrailingColor,
+                    color = axylSecondaryText,
                 )
             }
         }
@@ -577,14 +584,14 @@ private fun SheetHeader(
                         interactionSource = infoInteraction,
                         indication = null,
                         role = Role.Button,
-                        onClickLabel = "App info for ${session.title}",
+                        onClickLabel = infoLabel,
                     ) {
                         if (controller.open) {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             controller.dismiss { session.onInfo() }
                         }
                     }
-                    .semantics { contentDescription = "App info for ${session.title}" },
+                    .semantics { contentDescription = infoLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -597,7 +604,7 @@ private fun SheetHeader(
                     PressGlyphIcon(
                         glyph = PressGlyph.Info,
                         modifier = Modifier.size(PressMotionSpec.InfoGlyphDp.dp),
-                        color = PressMotionSpec.SheetTrailingColor,
+                        color = axylSecondaryText,
                     )
                 }
             }
@@ -684,6 +691,7 @@ private fun ActionRowItem(
             chevronRotation.animateTo(target, PressMotionSpec.chevronSpring())
         }
     }
+    val expandedStateLabel = if (expanded) axylString(R.string.expanded) else axylString(R.string.collapsed)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -723,7 +731,7 @@ private fun ActionRowItem(
                 }
                 .semantics {
                     if (isMore) {
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        stateDescription = expandedStateLabel
                     }
                 }
                 .padding(horizontal = PressMotionSpec.ActionRowPaddingDp.dp),
@@ -746,7 +754,7 @@ private fun ActionRowItem(
             Text(
                 text = action.label,
                 style = TextStyle(
-                    color = PressMotionSpec.SheetLabelColor,
+                    color = axylPrimaryText,
                     fontSize = PressMotionSpec.ActionLabelFontSizeSp.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -765,7 +773,7 @@ private fun ActionRowItem(
                     PressGlyphIcon(
                         glyph = PressGlyph.ChevronDown,
                         modifier = Modifier.size(PressMotionSpec.ActionChevronDp.dp),
-                        color = PressMotionSpec.SheetTrailingColor,
+                        color = axylSecondaryText,
                     )
                 }
             }

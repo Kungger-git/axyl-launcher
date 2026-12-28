@@ -123,6 +123,7 @@ class TierBTest {
             tintedIcons = true,
             doubleTapToLock = true,
             lockHiddenApps = true,
+            textContrast = true,
             pinnedWidgetIds = listOf(11, 22),
             renameOverrides = mapOf("com.b/.Main#u=10" to "Work Chat"),
             hiddenApps = setOf("com.c/.Main"),
@@ -150,6 +151,7 @@ class TierBTest {
         assertEquals(true, launcher.tintedIcons)
         assertEquals(true, launcher.doubleTapToLock)
         assertEquals(true, launcher.lockHiddenApps)
+        assertEquals(true, launcher.textContrast)
         assertEquals(original.renameOverrides, launcher.renameOverrides)
         assertEquals(original.hiddenApps, launcher.hiddenApps)
         assertTrue(launcher.pinnedWidgetIds.isEmpty())

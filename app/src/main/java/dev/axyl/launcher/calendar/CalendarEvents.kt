@@ -41,8 +41,10 @@ object CalendarMath {
         nowMillis: Long,
         zone: TimeZone = TimeZone.getDefault(),
         locale: Locale = Locale.US,
+        allDayLabel: String = "All day",
+        tomorrowLabel: String = "Tomorrow",
     ): String {
-        if (allDay) return "All day"
+        if (allDay) return allDayLabel
         val use24 = when (hourFormat) {
             ClockHourFormat.Hour24 -> true
             ClockHourFormat.Hour12 -> false
@@ -56,7 +58,7 @@ object CalendarMath {
         val dayDiff = ChronoUnit.DAYS.between(now.toLocalDate(), begin.toLocalDate())
         return when {
             dayDiff == 0L -> clock
-            dayDiff == 1L -> "Tomorrow $clock"
+            dayDiff == 1L -> "$tomorrowLabel $clock"
             dayDiff in 2L..7L -> "${begin.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} $clock"
             else -> "${begin.month.getDisplayName(TextStyle.SHORT, locale)} ${begin.dayOfMonth} $clock"
         }
@@ -69,7 +71,9 @@ object CalendarMath {
         nowMillis: Long,
         zone: TimeZone = TimeZone.getDefault(),
         locale: Locale = Locale.US,
-    ): String = "${timeLabel(event.beginMillis, event.allDay, hourFormat, system24Hour, nowMillis, zone, locale)} · ${event.title}"
+        allDayLabel: String = "All day",
+        tomorrowLabel: String = "Tomorrow",
+    ): String = "${timeLabel(event.beginMillis, event.allDay, hourFormat, system24Hour, nowMillis, zone, locale, allDayLabel, tomorrowLabel)} · ${event.title}"
 
     /** "All day" or the bare clock time used under a Today day header. */
     fun timeOfDay(
@@ -78,8 +82,9 @@ object CalendarMath {
         hourFormat: ClockHourFormat,
         system24Hour: Boolean,
         zone: TimeZone = TimeZone.getDefault(),
+        allDayLabel: String = "All day",
     ): String {
-        if (allDay) return "All day"
+        if (allDay) return allDayLabel
         val use24 = when (hourFormat) {
             ClockHourFormat.Hour24 -> true
             ClockHourFormat.Hour12 -> false
@@ -95,11 +100,13 @@ object CalendarMath {
         epochDay: Long,
         todayEpochDay: Long,
         locale: Locale = Locale.US,
+        todayLabel: String = "Today",
+        tomorrowLabel: String = "Tomorrow",
     ): String {
         val date = LocalDate.ofEpochDay(epochDay)
         return when (epochDay - todayEpochDay) {
-            0L -> "Today"
-            1L -> "Tomorrow"
+            0L -> todayLabel
+            1L -> tomorrowLabel
             else -> {
                 val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
                 val month = date.month.getDisplayName(TextStyle.SHORT, locale)
@@ -129,6 +136,8 @@ object CalendarMath {
         limit: Int = dev.axyl.launcher.Tuning.TodayEventLimit,
         zone: TimeZone = TimeZone.getDefault(),
         locale: Locale = Locale.US,
+        todayLabel: String = "Today",
+        tomorrowLabel: String = "Tomorrow",
     ): List<AgendaGroup> {
         val zoneId = zone.toZoneId()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate().toEpochDay()
@@ -141,7 +150,11 @@ object CalendarMath {
             grouped.getOrPut(day) { ArrayList() }.add(event)
         }
         return grouped.map { (day, list) ->
-            AgendaGroup(epochDay = day, header = dayHeader(day, today, locale), events = list)
+            AgendaGroup(
+                epochDay = day,
+                header = dayHeader(day, today, locale, todayLabel, tomorrowLabel),
+                events = list,
+            )
         }
     }
 

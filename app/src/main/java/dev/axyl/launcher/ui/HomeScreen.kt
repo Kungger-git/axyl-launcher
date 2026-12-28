@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -74,7 +75,9 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.apps.AppIndex
@@ -167,9 +170,16 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    // Axyl's Home geometry is authored in physical left/right coordinates; system RTL and the
+    // left-handed setting both mirror the whole layout through HomeMetrics.mirrored.
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+        LocalAxylRtl provides rtl,
+    ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val layoutDirection = LocalLayoutDirection.current
         // Home and overlay panels inset against system bars and the display cutout only;
         // IME insets are handled per-overlay with imePadding() so the keyboard never
         // reflows the two-pane Home geometry or shrinks centered panels twice.
@@ -183,6 +193,7 @@ fun HomeScreen(
             bottom = safeDrawing.calculateBottomPadding().value,
         )
         val landscape = Tuning.isLandscape(maxWidth.value, maxHeight.value)
+        val mirrored = HomeMirroring.mirrored(settings.leftHanded, rtl)
         val metrics = remember(
             maxWidth,
             maxHeight,
@@ -191,6 +202,7 @@ fun HomeScreen(
             settings.rowSpacingDp,
             settings.labelSizeSp,
             settings.leftHanded,
+            rtl,
             landscape,
             insets,
         ) {
@@ -201,7 +213,7 @@ fun HomeScreen(
                 iconSizeDp = settings.iconSizeDp,
                 rowSpacingDp = settings.rowSpacingDp,
                 labelSizeSp = settings.labelSizeSp,
-                mirrored = settings.leftHanded,
+                mirrored = mirrored,
                 heightDp = maxHeight.value,
                 landscape = landscape,
                 insets = insets,
@@ -246,6 +258,7 @@ fun HomeScreen(
             stripWidthPx - Tuning.RailCenterFromEndDp * unit
         }
         val view = LocalView.current
+        val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val currentHaptics = LocalHapticFeedback.current
         val effectiveHaptics = remember(currentHaptics, settings.hapticsEnabled) {
@@ -361,25 +374,25 @@ fun HomeScreen(
             }
             val folderActions = if (sourceFolder == null) {
                 listOf(
-                    PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star),
-                    PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
-                    PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
-                    PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                    PressAction(PressActionIds.EditFavorites, context.getString(R.string.edit_home), PressGlyph.Star),
+                    PressAction(PressActionIds.AddToFolder, context.getString(R.string.add_to_folder), PressGlyph.Folder),
+                    PressAction(PressActionIds.Uninstall, context.getString(R.string.uninstall), PressGlyph.Trash),
+                    PressAction(PressActionIds.More, context.getString(R.string.more), PressGlyph.More, expandable = true),
                 )
             } else {
                 listOf(
-                    PressAction(PressActionIds.MoveToFolder, "Move to Folder", PressGlyph.Folder),
-                    PressAction(PressActionIds.MoveOutOfFolder, "Move out of Folder", PressGlyph.Folder),
-                    PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
-                    PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                    PressAction(PressActionIds.MoveToFolder, context.getString(R.string.move_to_folder), PressGlyph.Folder),
+                    PressAction(PressActionIds.MoveOutOfFolder, context.getString(R.string.move_out_of_folder), PressGlyph.Folder),
+                    PressAction(PressActionIds.Uninstall, context.getString(R.string.uninstall), PressGlyph.Trash),
+                    PressAction(PressActionIds.More, context.getString(R.string.more), PressGlyph.More, expandable = true),
                 )
             }
             val moreActions = buildList {
-                add(PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil))
-                add(PressAction(PressActionIds.AppInfo, "App Info", PressGlyph.Info))
-                add(PressAction(PressActionIds.Hide, "Hide", PressGlyph.EyeOff))
+                add(PressAction(PressActionIds.Rename, context.getString(R.string.rename), PressGlyph.Pencil))
+                add(PressAction(PressActionIds.AppInfo, context.getString(R.string.app_info_title), PressGlyph.Info))
+                add(PressAction(PressActionIds.Hide, context.getString(R.string.hide), PressGlyph.EyeOff))
                 if (sourceFolder != null) {
-                    add(PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star))
+                    add(PressAction(PressActionIds.EditFavorites, context.getString(R.string.edit_home), PressGlyph.Star))
                 }
             }
             pressController.openSheet(
@@ -390,7 +403,7 @@ fun HomeScreen(
                     primaryActions = folderActions,
                     moreActions = moreActions,
                     secondaryActions = listOf(
-                        PressAction(PressActionIds.HomeSettings, "Home Screen Settings", PressGlyph.Gear),
+                        PressAction(PressActionIds.HomeSettings, context.getString(R.string.home_screen_settings), PressGlyph.Gear),
                     ),
                     onAction = { id ->
                         when (id) {
@@ -426,9 +439,9 @@ fun HomeScreen(
                     icon = null,
                     initial = PressSheetSession.initialOf(folder.name),
                     primaryActions = listOf(
-                        PressAction(PressActionIds.EditFolder, "Edit Folder", PressGlyph.Folder),
-                        PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil),
-                        PressAction(PressActionIds.RemoveFolder, "Remove Folder", PressGlyph.Trash),
+                        PressAction(PressActionIds.EditFolder, context.getString(R.string.edit_folder), PressGlyph.Folder),
+                        PressAction(PressActionIds.Rename, context.getString(R.string.rename), PressGlyph.Pencil),
+                        PressAction(PressActionIds.RemoveFolder, context.getString(R.string.remove_folder), PressGlyph.Trash),
                     ),
                     onAction = { id ->
                         when (id) {
@@ -1108,7 +1121,12 @@ fun HomeScreen(
                     val railCount = entries.size
                     val railIndex = selectedIndex.intValue.coerceIn(0, (railCount - 1).coerceAtLeast(0))
                     val railLast = (railCount - 1).coerceAtLeast(0)
-                    val railLabel = railEntryLabel(entries.getOrNull(railIndex) ?: RailEntry.Star)
+                    val railLabel = when (val entry = entries.getOrNull(railIndex) ?: RailEntry.Star) {
+                        is RailEntry.Star -> context.getString(R.string.favorites)
+                        is RailEntry.Letter -> entry.letter
+                        is RailEntry.Other -> "#"
+                        is RailEntry.Launcher -> context.getString(R.string.launcher_section)
+                    }
                     val railTopDp = ((ysDp.firstOrNull() ?: 0f) - railStripTopDp - Tuning.RailPitchDp)
                         .coerceAtLeast(0f)
                     val railBottomDp = ((ysDp.lastOrNull() ?: (metrics.heightDp + railStripTopDp)) -
@@ -1118,13 +1136,13 @@ fun HomeScreen(
                     val railCustomActions = buildList {
                         if (railIndex > 0) {
                             add(
-                                CustomAccessibilityAction("Previous section") {
+                                CustomAccessibilityAction(context.getString(R.string.rail_previous_section)) {
                                     selectRail(railIndex - 1)
                                     true
                                 },
                             )
                             add(
-                                CustomAccessibilityAction("Open Favorites") {
+                                CustomAccessibilityAction(context.getString(R.string.rail_open_favorites)) {
                                     selectRail(0)
                                     true
                                 },
@@ -1132,13 +1150,13 @@ fun HomeScreen(
                         }
                         if (railIndex < railLast) {
                             add(
-                                CustomAccessibilityAction("Next section") {
+                                CustomAccessibilityAction(context.getString(R.string.rail_next_section)) {
                                     selectRail(railIndex + 1)
                                     true
                                 },
                             )
                             add(
-                                CustomAccessibilityAction("Open ${Tuning.LauncherSectionTitle}") {
+                                CustomAccessibilityAction(context.getString(R.string.rail_open_launcher, context.getString(R.string.launcher_section))) {
                                     selectRail(railLast)
                                     true
                                 },
@@ -1157,8 +1175,8 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .height(metrics.dp(railHeightDp))
                             .semantics {
-                                contentDescription = "App rail"
-                                stateDescription = "$railLabel, ${railIndex + 1} of $railCount"
+                                contentDescription = context.getString(R.string.app_rail)
+                                stateDescription = context.getString(R.string.rail_state, railLabel, railIndex + 1, railCount)
                                 progressBarRangeInfo = ProgressBarRangeInfo(
                                     current = railIndex.toFloat(),
                                     range = 0f..railLast.toFloat(),
@@ -1169,7 +1187,7 @@ fun HomeScreen(
                                     selectRail(target)
                                     true
                                 }
-                                onClick(label = "Select next section") {
+                                onClick(label = context.getString(R.string.rail_select_next)) {
                                     stepRail(1)
                                     true
                                 }
@@ -1352,10 +1370,10 @@ fun HomeScreen(
 
                 newFolder?.let { request ->
                     FolderNameDialog(
-                        title = "New Folder",
+                        title = context.getString(R.string.new_folder_title),
                         initial = "",
-                        confirmLabel = "Create",
-                        body = "Name the folder for ${request.target.label}.",
+                        confirmLabel = context.getString(R.string.create),
+                        body = context.getString(R.string.folder_dialog_body, request.target.label),
                         metrics = metrics,
                         accent = accent,
                         onConfirm = { name ->
@@ -1368,9 +1386,9 @@ fun HomeScreen(
 
                 renameFolderTarget?.let { folder ->
                     FolderNameDialog(
-                        title = "Rename Folder",
+                        title = context.getString(R.string.rename_folder),
                         initial = folder.name,
-                        confirmLabel = "Save",
+                        confirmLabel = context.getString(R.string.save),
                         metrics = metrics,
                         accent = accent,
                         onConfirm = { name ->
@@ -1384,14 +1402,14 @@ fun HomeScreen(
                 removeFolderTarget?.let { folder ->
                     val count = folder.apps.size
                     val body = if (count == 1) {
-                        "Remove ${folder.name}? ${folder.apps.first().label} will return to Home."
+                        context.getString(R.string.remove_folder_one_body, folder.name, folder.apps.first().label)
                     } else {
-                        "Remove ${folder.name}? Its $count apps will return to Home."
+                        context.getString(R.string.remove_folder_many_body, folder.name, count)
                     }
                     FolderConfirmDialog(
-                        title = "Remove Folder",
+                        title = context.getString(R.string.remove_folder),
                         body = body,
-                        confirmLabel = "Remove",
+                        confirmLabel = context.getString(R.string.remove),
                         metrics = metrics,
                         accent = accent,
                         onConfirm = {
@@ -1418,6 +1436,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
     }
 }
 

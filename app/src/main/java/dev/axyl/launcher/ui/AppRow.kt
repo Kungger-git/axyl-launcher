@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.notifications.NotificationRules
@@ -83,9 +84,9 @@ fun AppRow(
     val rowLeadingDp = if (metrics.landscape) Tuning.LandscapeListRowLeftDp else Tuning.FavoritesLeftDp
     val notificationText = notificationCount?.let { NotificationRules.formatCount(it) }
     val onClickLabel = if (notificationText != null) {
-        "Open ${entry.label}, $notificationText unread notifications"
+        axylString(R.string.open_app_unread, entry.label, notificationText)
     } else {
-        "Open ${entry.label}"
+        axylString(R.string.open_app, entry.label)
     }
     val label: @Composable () -> Unit = {
         Text(
@@ -143,7 +144,7 @@ fun AppRow(
         state = pressState,
         nudgeDirection = nudgeDirection,
         onClickLabel = onClickLabel,
-        onLongClickLabel = "App options for ${entry.label}",
+        onLongClickLabel = axylString(R.string.app_options, entry.label),
         accent = accent,
         pillFillsBounds = true,
         applyTransform = false,
@@ -236,6 +237,7 @@ fun NotificationCountBadge(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(percent = 50)
+    val description = axylString(R.string.notifications_count, count.toString())
     Box(
         modifier = modifier
             .height(metrics.dp(Tuning.NotificationBadgeHeightDp))
@@ -243,7 +245,7 @@ fun NotificationCountBadge(
             .clip(shape)
             .background(accent)
             .padding(horizontal = metrics.dp(Tuning.NotificationBadgeHorizontalPaddingDp))
-            .semantics { contentDescription = "$count notifications" },
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -267,8 +269,9 @@ fun ProfileBadge(
     metrics: HomeMetrics,
     modifier: Modifier = Modifier,
 ) {
-    val label = entry.profileLabel ?: Tuning.ProfileDefaultLabel
+    val label = entry.profileLabel ?: axylString(R.string.profile_default_label)
     val initial = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "W"
+    val description = axylString(R.string.profile_label, label)
     val size = metrics.dp(Tuning.ProfileBadgeSizeDp)
     val bg = Color(Tuning.DefaultAccentArgb)
     Box(
@@ -278,7 +281,7 @@ fun ProfileBadge(
             .clip(CircleShape)
             .background(bg)
             .border(metrics.dp(1f), Tuning.SheetBackground, CircleShape)
-            .semantics { contentDescription = "$label profile" },
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Text(

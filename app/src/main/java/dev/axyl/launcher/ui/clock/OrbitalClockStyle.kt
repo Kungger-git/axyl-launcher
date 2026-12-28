@@ -1,5 +1,8 @@
 package dev.axyl.launcher.ui.clock
 
+import dev.axyl.launcher.R
+import dev.axyl.launcher.ui.axylString
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -110,9 +113,8 @@ object OrbitalClockStyle : ClockStyle {
         }
         val telemetry = tokens.telemetry
         val dialDescription = buildString {
-            append("Analog clock ")
-            append(time.timeText)
-            telemetry.batteryPercent?.let { append(", battery $it percent") }
+            append(axylString(R.string.analog_clock_accessibility, time.timeText))
+            telemetry.batteryPercent?.let { append(", "); append(axylString(R.string.battery_percent_accessibility, it)) }
         }
         ClockStyledContent(tokens) {
             Column(horizontalAlignment = alignment) {
@@ -318,10 +320,11 @@ private fun StormlineDateBar(time: ClockTimeState, tokens: ClockTokens) {
 /** Tiny amber sunrise/sunset tick: a triangle above or below the hairline. */
 @Composable
 private fun SunTickMarker(rising: Boolean) {
+    val description = axylString(if (rising) R.string.sunrise else R.string.sunset)
     Canvas(
         modifier = Modifier
             .size(width = 7.dp, height = 8.dp)
-            .semantics { contentDescription = if (rising) "Sunrise" else "Sunset" },
+            .semantics { contentDescription = description },
     ) {
         val w = size.width
         val h = size.height

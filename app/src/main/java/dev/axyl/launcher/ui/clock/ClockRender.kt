@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.axyl.launcher.R
+import dev.axyl.launcher.ui.axylString
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.clock.ClockTimeState
 import dev.axyl.launcher.data.ClockAlignment
@@ -271,15 +273,16 @@ fun ClockStyledContent(
 }
 
 @Composable
-fun Modifier.clockTimeInteraction(onClickLabel: String = "Open alarms"): Modifier {
+fun Modifier.clockTimeInteraction(onClickLabel: String? = null): Modifier {
     val interactions = LocalClockInteractions.current ?: return this
     val source = remember { MutableInteractionSource() }
+    val label = onClickLabel ?: axylString(R.string.open_alarms)
     return combinedClickable(
         interactionSource = source,
         indication = null,
         role = Role.Button,
-        onClickLabel = onClickLabel,
-        onLongClickLabel = "Change clock style",
+        onClickLabel = label,
+        onLongClickLabel = axylString(R.string.change_clock_style),
         onClick = interactions.onTimeClick,
         onLongClick = interactions.onLongPress,
     )
@@ -293,8 +296,8 @@ fun Modifier.clockDateInteraction(): Modifier {
         interactionSource = source,
         indication = null,
         role = Role.Button,
-        onClickLabel = "Open Today",
-        onLongClickLabel = "Change clock style",
+        onClickLabel = axylString(R.string.open_today),
+        onLongClickLabel = axylString(R.string.change_clock_style),
         onClick = interactions.onDateClick,
         onLongClick = interactions.onLongPress,
     )

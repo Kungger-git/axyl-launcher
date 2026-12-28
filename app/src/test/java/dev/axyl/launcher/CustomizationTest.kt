@@ -147,5 +147,6 @@ class CustomizationTest {
         assertEquals(LauncherFont.Nunito, defaults.font)
         assertTrue(defaults.hapticsEnabled)
         assertEquals(false, defaults.leftHanded)
+        assertEquals(false, defaults.textContrast)
     }
 }

@@ -1,5 +1,8 @@
 package dev.axyl.launcher.ui.clock
 
+import dev.axyl.launcher.R
+import dev.axyl.launcher.ui.axylString
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,8 +106,12 @@ object ReadoutClockStyle : ClockStyle {
         val temperature = telemetry.temperatureC?.let {
             WeatherMath.formatShortTemperature(it, telemetry.temperatureUnit)
         }
-        val load = SystemStatusMath.formatLoadAverage(telemetry.loadAverage)?.let { "L $it" }
-        val memory = SystemStatusMath.formatMemory(telemetry.memoryUsedPercent)
+        val load = SystemStatusMath.formatLoadAverage(telemetry.loadAverage)?.let {
+            axylString(R.string.readout_load, it)
+        }
+        val memory = telemetry.memoryUsedPercent?.let {
+            axylString(R.string.readout_memory, it.coerceIn(0, 100))
+        }
         val alarm = telemetry.nextAlarmMillis?.let { trigger ->
             val hourFormat = if (time.is24Hour) ClockHourFormat.Hour24 else ClockHourFormat.Hour12
             val formatted = AlarmMath.format(
@@ -113,18 +120,19 @@ object ReadoutClockStyle : ClockStyle {
                 hourFormat = hourFormat,
                 system24Hour = time.is24Hour,
             )
-            "ALM ${formatted.time}"
+            axylString(R.string.readout_alarm, formatted.time)
         }
-        val battery = telemetry.batteryPercent?.let { "BAT $it%" }
+        val battery = telemetry.batteryPercent?.let { axylString(R.string.readout_battery, it) }
         val primary = listOfNotNull(dateText, temperature).joinToString(" | ")
         val secondary = listOfNotNull(load ?: memory, alarm, battery).joinToString(" | ")
 
         ClockStyledContent(tokens) {
             Column(horizontalAlignment = alignment) {
+                val clockDescription = axylString(R.string.clock_time_accessibility, axylString(R.string.clock_style_name_terminal), time.timeText)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .semantics { contentDescription = "Terminal clock ${time.timeText}" }
+                        .semantics { contentDescription = clockDescription }
                         .clockTimeInteraction(),
                 ) {
                     Text(

@@ -314,6 +314,8 @@ object Tuning {
     const val TextShadowBlurDp = 6f
     const val TextShadowOffsetYDp = 1.5f
     val TextPrimary = EmberPalette.Fg
+    val TextHighContrastPrimary = EmberPalette.BrightWhite
+    val TextHighContrastSecondary = Color(0xFFD0D0D0)
     val TextShadow = EmberPalette.Bg.copy(alpha = 0.55f)
     val IconPlaceholder = EmberPalette.Fg.copy(alpha = 0.12f)
 

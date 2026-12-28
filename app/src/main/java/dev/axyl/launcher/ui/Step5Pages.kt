@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.calendar.CalendarMath
@@ -66,13 +67,13 @@ internal fun CalendarPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Upcoming events appear at the top of Home. Calendar access is requested only after you switch events on.",
+            axylString(R.string.calendar_note),
             metrics,
         )
-        SettingsSectionLabel("CALENDAR", metrics)
+        SettingsSectionLabel(axylString(R.string.calendar_section), metrics)
         SheetToggleRow(
-            title = "Show upcoming events",
-            subtitle = "Upcoming events on the home screen",
+            title = axylString(R.string.show_upcoming_events),
+            subtitle = axylString(R.string.calendar_events_subtitle),
             metrics = metrics,
             checked = settings.calendarShowEvents,
             onCheckedChange = actions.onCalendarShowEventsChange,
@@ -80,7 +81,7 @@ internal fun CalendarPage(
             icon = {
                 CalendarGlyph(
                     Modifier.fillMaxSize(),
-                    Tuning.SheetText,
+                    axylPrimaryText,
                     metrics.sp(Tuning.SheetCalendarNumberFontSizeSp),
                     metrics.fontFamily,
                 )
@@ -88,16 +89,16 @@ internal fun CalendarPage(
         )
         SettingsCardGap(metrics)
         SheetToggleRow(
-            title = "Show date",
-            subtitle = "Date under the clock",
+            title = axylString(R.string.show_date),
+            subtitle = axylString(R.string.date_subtitle),
             metrics = metrics,
             checked = clockPreferences.showDate,
             onCheckedChange = actions.onCalendarShowDateChange,
             accent = accent,
-            icon = { ClockGlyph(Modifier.fillMaxSize(), Tuning.SheetText) },
+            icon = { ClockGlyph(Modifier.fillMaxSize(), axylPrimaryText) },
         )
 
-        SettingsSectionLabel("CALENDAR ACCESS", metrics)
+        SettingsSectionLabel(axylString(R.string.calendar_access_section), metrics)
         if (accessGranted) {
             Column(
                 modifier = Modifier
@@ -107,38 +108,38 @@ internal fun CalendarPage(
                     .padding(metrics.dp(Tuning.SheetControlCardPaddingDp)),
             ) {
                 Text(
-                    text = "Calendar access granted",
+                    text = axylString(R.string.calendar_access_granted),
                     style = customTextStyle(
                         metrics = metrics,
                         fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                         weight = FontWeight.SemiBold,
-                        color = Tuning.SheetText,
+                        color = axylPrimaryText,
                         lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                     ),
                 )
                 Spacer(Modifier.height(metrics.dp(6f)))
                 Text(
                     text = if (settings.calendarShowEvents) {
-                        "Events from your visible calendars in the next ${Tuning.CalendarLookaheadDays} days."
+                        axylString(R.string.calendar_visible_events_description, Tuning.CalendarLookaheadDays)
                     } else {
-                        "Turn on Show upcoming events to display events on Home."
+                        axylString(R.string.calendar_enable_hint)
                     },
                     style = customTextStyle(
                         metrics = metrics,
                         fontSizeSp = Tuning.SheetInfoBodyFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                         lineHeightSp = Tuning.SheetInfoBodyLineHeightSp,
                     ),
                 )
             }
 
             if (settings.calendarShowEvents) {
-                SettingsSectionLabel("UPCOMING EVENTS", metrics)
+                SettingsSectionLabel(axylString(R.string.upcoming_events_section), metrics)
                 if (events.isEmpty()) {
                     SettingsEmptyCard(
-                        title = "No upcoming events",
-                        body = "Nothing is scheduled in the next ${Tuning.CalendarLookaheadDays} days on your visible calendars.",
+                        title = axylString(R.string.no_upcoming_events_title),
+                        body = axylString(R.string.no_upcoming_events_body, Tuning.CalendarLookaheadDays),
                         metrics = metrics,
                     )
                 } else {
@@ -154,17 +155,17 @@ internal fun CalendarPage(
             }
         } else if (settings.calendarShowEvents) {
             SettingsAccessCard(
-                title = "Calendar access needed",
-                body = "Allow Axyl to read your calendar so upcoming events can appear on Home.",
-                buttonLabel = "Allow Calendar",
+                title = axylString(R.string.calendar_access_needed),
+                body = axylString(R.string.calendar_access_home_body),
+                buttonLabel = axylString(R.string.allow_calendar),
                 metrics = metrics,
                 accent = accent,
                 onClick = actions.onRequestCalendarPermission,
             )
         } else {
             SettingsEmptyCard(
-                title = "Calendar access off",
-                body = "Switch on Show upcoming events to request calendar access and see upcoming events on Home.",
+                title = axylString(R.string.calendar_access_off),
+                body = axylString(R.string.calendar_access_off_body),
                 metrics = metrics,
             )
         }
@@ -209,7 +210,7 @@ private fun CalendarEventRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -222,6 +223,8 @@ private fun CalendarEventRow(
                 hourFormat = clockPreferences.hourFormat,
                 system24Hour = timeState.is24Hour,
                 nowMillis = timeState.nowMillis,
+                allDayLabel = axylString(R.string.all_day),
+                tomorrowLabel = axylString(R.string.tomorrow),
             )
             val subtitle = if (!event.location.isNullOrBlank()) "$time · ${event.location}" else time
             Text(
@@ -230,7 +233,7 @@ private fun CalendarEventRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowSubtitleFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetRowSubtitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -258,12 +261,12 @@ internal fun WeatherUnitCard(
             ),
     ) {
         Text(
-            text = "Temperature units",
+            text = axylString(R.string.temperature_units),
             style = customTextStyle(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                 weight = FontWeight.Medium,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
             ),
         )
@@ -274,7 +277,7 @@ internal fun WeatherUnitCard(
         ) {
             TemperatureUnit.entries.forEach { unit ->
                 ChoiceChip(
-                    label = "${unit.symbol} ${unit.title}",
+                    label = axylString(R.string.temperature_unit_option, unit.symbol, temperatureUnitTitle(unit)),
                     selected = settings.weatherUnit == unit,
                     accent = accent,
                     metrics = metrics,
@@ -308,7 +311,7 @@ internal fun SettingsAccessCard(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
             ),
         )
@@ -319,7 +322,7 @@ internal fun SettingsAccessCard(
                 metrics = metrics,
                 fontSizeSp = Tuning.SheetInfoBodyFontSizeSp,
                 weight = FontWeight.Normal,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
                 lineHeightSp = Tuning.SheetInfoBodyLineHeightSp,
             ),
         )
@@ -381,7 +384,7 @@ internal fun AddWidgetPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Choose a widget provider. Axyl requests system approval if needed and pins the widget to the widget page beside Home.",
+            axylString(R.string.widget_picker_note),
             metrics,
         )
         Spacer(Modifier.height(metrics.dp(Tuning.WidgetSearchTopGapDp)))
@@ -395,12 +398,12 @@ internal fun AddWidgetPage(
         ) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Search widgets",
+                    text = axylString(R.string.search_widgets),
                     style = customTextStyle(
                         metrics = metrics,
                         fontSizeSp = Tuning.WidgetSearchFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                     ),
                     modifier = Modifier.padding(
                         horizontal = metrics.dp(Tuning.WidgetSearchHorizontalPaddingDp),
@@ -415,7 +418,7 @@ internal fun AddWidgetPage(
                     metrics = metrics,
                     fontSizeSp = Tuning.WidgetSearchFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 cursorBrush = SolidColor(accent),
                 modifier = Modifier
@@ -424,21 +427,21 @@ internal fun AddWidgetPage(
             )
         }
         val countLabel = if (query.isBlank()) {
-            "WIDGET PROVIDERS (${providers.size})"
+            axylString(R.string.widget_providers, providers.size)
         } else {
-            "WIDGET PROVIDERS (${filtered.size} of ${providers.size})"
+            axylString(R.string.widget_providers_filtered, filtered.size, providers.size)
         }
         SettingsSectionLabel(countLabel, metrics)
         if (providers.isEmpty()) {
             SettingsEmptyCard(
-                title = "No widget providers found",
-                body = "Install an app with an Android widget, then reopen this page.",
+                title = axylString(R.string.no_widget_providers_title),
+                body = axylString(R.string.no_widget_providers_body),
                 metrics = metrics,
             )
         } else if (filtered.isEmpty()) {
             SettingsEmptyCard(
-                title = "No matching widgets",
-                body = "No widget provider matches \"${query.trim()}\". Try a different label, package or size.",
+                title = axylString(R.string.no_matching_widgets_title),
+                body = axylString(R.string.no_matching_widgets_body, query.trim()),
                 metrics = metrics,
             )
         } else {
@@ -464,6 +467,7 @@ private fun WidgetProviderRow(
     onAdd: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val addLabel = axylString(R.string.add_widget_option, option.label)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -475,7 +479,7 @@ private fun WidgetProviderRow(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Add ${option.label}",
+                onClickLabel = addLabel,
                 onClick = onAdd,
             )
             .padding(
@@ -484,13 +488,13 @@ private fun WidgetProviderRow(
                 top = metrics.dp(8f),
                 bottom = metrics.dp(8f),
             )
-            .semantics { contentDescription = "Add ${option.label}" },
+            .semantics { contentDescription = addLabel },
     ) {
         Box(
             modifier = Modifier.size(metrics.dp(Tuning.SheetIconSizeDp)),
             contentAlignment = Alignment.Center,
         ) {
-            WidgetGlyph(Modifier.fillMaxSize(), Tuning.SheetText)
+            WidgetGlyph(Modifier.fillMaxSize(), axylPrimaryText)
         }
         Spacer(Modifier.width(metrics.dp(14f)))
         Column(Modifier.weight(1f)) {
@@ -500,7 +504,7 @@ private fun WidgetProviderRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -513,7 +517,7 @@ private fun WidgetProviderRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetNoteFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetNoteLineHeightSp,
                 ),
                 maxLines = 1,
@@ -550,14 +554,14 @@ internal fun MoveWidgetPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Reorder pinned widgets with the arrows. Removed widgets are released from Axyl's widget host.",
+            axylString(R.string.reorder_widgets_note),
             metrics,
         )
-        SettingsSectionLabel("PINNED WIDGETS (${pinnedWidgets.size})", metrics)
+        SettingsSectionLabel(axylString(R.string.pinned_widgets_section, pinnedWidgets.size), metrics)
         if (pinnedWidgets.isEmpty()) {
             SettingsEmptyCard(
-                title = "No pinned widgets",
-                body = "Open Add Custom Widget to pin a provider. Pinned widgets appear on the widget page beside Home.",
+                title = axylString(R.string.no_pinned_widgets),
+                body = axylString(R.string.no_pinned_widgets_body),
                 metrics = metrics,
             )
         } else {
@@ -605,7 +609,7 @@ private fun PinnedWidgetRow(
             modifier = Modifier.size(metrics.dp(Tuning.WidgetListIconDp)),
             contentAlignment = Alignment.Center,
         ) {
-            WidgetGlyph(Modifier.fillMaxSize(), Tuning.SheetText)
+            WidgetGlyph(Modifier.fillMaxSize(), axylPrimaryText)
         }
         Spacer(Modifier.width(metrics.dp(12f)))
         Column(Modifier.weight(1f)) {
@@ -615,7 +619,7 @@ private fun PinnedWidgetRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -628,7 +632,7 @@ private fun PinnedWidgetRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetNoteFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetNoteLineHeightSp,
                 ),
                 maxLines = 1,
@@ -637,37 +641,37 @@ private fun PinnedWidgetRow(
         }
         Spacer(Modifier.width(metrics.dp(4f)))
         WidgetActionButton(
-            label = "Configure ${widget.label}",
+            label = axylString(R.string.configure_widget, widget.label),
             enabled = widget.available && widget.canConfigure,
             metrics = metrics,
             onClick = onConfigure,
         ) {
             GearGlyph(
                 modifier = Modifier.size(metrics.dp(Tuning.WidgetActionGlyphDp)),
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             )
         }
         Spacer(Modifier.width(metrics.dp(4f)))
         WidgetActionButton(
-            label = "Move ${widget.label} up",
+            label = axylString(R.string.move_widget_up, widget.label),
             enabled = index > 0,
             metrics = metrics,
             onClick = onMoveUp,
         ) {
-            ChevronUpGlyph(Modifier.size(metrics.dp(Tuning.WidgetActionGlyphDp)), Tuning.SheetText)
+            ChevronUpGlyph(Modifier.size(metrics.dp(Tuning.WidgetActionGlyphDp)), axylPrimaryText)
         }
         Spacer(Modifier.width(metrics.dp(4f)))
         WidgetActionButton(
-            label = "Move ${widget.label} down",
+            label = axylString(R.string.move_widget_down, widget.label),
             enabled = index < lastIndex,
             metrics = metrics,
             onClick = onMoveDown,
         ) {
-            ChevronDownGlyph(Modifier.size(metrics.dp(Tuning.WidgetActionGlyphDp)), Tuning.SheetText)
+            ChevronDownGlyph(Modifier.size(metrics.dp(Tuning.WidgetActionGlyphDp)), axylPrimaryText)
         }
         Spacer(Modifier.width(metrics.dp(4f)))
         WidgetActionButton(
-            label = "Remove ${widget.label}",
+            label = axylString(R.string.remove_widget, widget.label),
             enabled = true,
             metrics = metrics,
             onClick = onRemove,

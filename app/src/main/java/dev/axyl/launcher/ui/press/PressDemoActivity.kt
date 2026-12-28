@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import dev.axyl.launcher.R
+import dev.axyl.launcher.ui.axylString
 
 /**
  * Standalone demo of the press-and-hold interaction, independent of the Axyl Home screen.
@@ -73,18 +76,18 @@ class PressDemoActivity : ComponentActivity() {
 
 private data class DemoApp(
     val id: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val glyph: PressGlyph,
     val tint: Color,
 )
 
 private val demoApps = listOf(
-    DemoApp("notes", "Field Notes", PressGlyph.Pencil, Color(0xFF8FB4FF)),
-    DemoApp("music", "Night Radio", PressGlyph.Link, Color(0xFFB7A4FF)),
-    DemoApp("files", "Archive", PressGlyph.Folder, Color(0xFF9BE1D0)),
-    DemoApp("gallery", "Shutter", PressGlyph.Star, Color(0xFFFFC7A1)),
-    DemoApp("settings", "Control", PressGlyph.Gear, Color(0xFFA9B6FF)),
-    DemoApp("clock", "Alarms", PressGlyph.Info, Color(0xFFF4B8D0)),
+    DemoApp("notes", R.string.press_demo_app_notes, PressGlyph.Pencil, Color(0xFF8FB4FF)),
+    DemoApp("music", R.string.press_demo_app_music, PressGlyph.Link, Color(0xFFB7A4FF)),
+    DemoApp("files", R.string.press_demo_app_files, PressGlyph.Folder, Color(0xFF9BE1D0)),
+    DemoApp("gallery", R.string.press_demo_app_gallery, PressGlyph.Star, Color(0xFFFFC7A1)),
+    DemoApp("settings", R.string.press_demo_app_settings, PressGlyph.Gear, Color(0xFFA9B6FF)),
+    DemoApp("clock", R.string.press_demo_app_clock, PressGlyph.Info, Color(0xFFF4B8D0)),
 )
 
 @Composable
@@ -95,53 +98,54 @@ private fun PressDemoScreen() {
 
     fun launchFromRow(app: DemoApp, anchor: PressAnchor) {
         val intent = Intent(context, PressDemoTargetActivity::class.java)
-            .putExtra(PressDemoTargetActivity.EXTRA_LABEL, app.label)
+            .putExtra(PressDemoTargetActivity.EXTRA_LABEL, context.getString(app.labelRes))
         PressLaunch.startIntentFromAnchor(context, intent, anchor)
     }
 
     fun openSheetFor(app: DemoApp) {
+        val label = context.getString(app.labelRes)
         val opened = controller.openSheet(
             PressSheetSession(
-                title = app.label,
+                title = label,
                 icon = null,
-                initial = PressSheetSession.initialOf(app.label),
+                initial = PressSheetSession.initialOf(label),
                 primaryActions = listOf(
-                    PressAction(PressActionIds.EditFavorites, "Edit Home", PressGlyph.Star),
-                    PressAction(PressActionIds.AddToFolder, "Add to Folder", PressGlyph.Folder),
-                    PressAction(PressActionIds.Uninstall, "Uninstall", PressGlyph.Trash),
-                    PressAction(PressActionIds.More, "More", PressGlyph.More, expandable = true),
+                    PressAction(PressActionIds.EditFavorites, context.getString(R.string.edit_home), PressGlyph.Star),
+                    PressAction(PressActionIds.AddToFolder, context.getString(R.string.add_to_folder), PressGlyph.Folder),
+                    PressAction(PressActionIds.Uninstall, context.getString(R.string.uninstall), PressGlyph.Trash),
+                    PressAction(PressActionIds.More, context.getString(R.string.more), PressGlyph.More, expandable = true),
                 ),
                 moreActions = listOf(
-                    PressAction(PressActionIds.Rename, "Rename", PressGlyph.Pencil),
-                    PressAction(PressActionIds.AppInfo, "App Info", PressGlyph.Info),
-                    PressAction(PressActionIds.Hide, "Hide", PressGlyph.EyeOff),
+                    PressAction(PressActionIds.Rename, context.getString(R.string.rename), PressGlyph.Pencil),
+                    PressAction(PressActionIds.AppInfo, context.getString(R.string.app_info_title), PressGlyph.Info),
+                    PressAction(PressActionIds.Hide, context.getString(R.string.hide), PressGlyph.EyeOff),
                 ),
                 secondaryActions = listOf(
-                    PressAction(PressActionIds.HomeSettings, "Home Screen Settings", PressGlyph.Gear),
+                    PressAction(PressActionIds.HomeSettings, context.getString(R.string.home_screen_settings), PressGlyph.Gear),
                 ),
                 onAction = { id ->
                     val message = when (id) {
-                        PressActionIds.EditFavorites -> "Edit Home"
-                        PressActionIds.AddToFolder -> "Add to Folder"
-                        PressActionIds.Uninstall -> "Uninstall ${app.label}"
-                        PressActionIds.Rename -> "Rename ${app.label}"
-                        PressActionIds.AppInfo -> "App Info for ${app.label}"
-                        PressActionIds.Hide -> "Hide ${app.label}"
-                        PressActionIds.HomeSettings -> "Home Screen Settings"
+                        PressActionIds.EditFavorites -> context.getString(R.string.edit_home)
+                        PressActionIds.AddToFolder -> context.getString(R.string.add_to_folder)
+                        PressActionIds.Uninstall -> context.getString(R.string.press_demo_uninstall_label, label)
+                        PressActionIds.Rename -> context.getString(R.string.press_demo_rename_label, label)
+                        PressActionIds.AppInfo -> context.getString(R.string.press_demo_app_info_label, label)
+                        PressActionIds.Hide -> context.getString(R.string.press_demo_hide_label, label)
+                        PressActionIds.HomeSettings -> context.getString(R.string.home_screen_settings)
                         else -> id
                     }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 },
                 onRename = {
-                    Toast.makeText(context, "Rename ${app.label}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.press_demo_rename_toast, label), Toast.LENGTH_SHORT).show()
                 },
                 onInfo = {
-                    Toast.makeText(context, "App Info for ${app.label}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.press_demo_app_info_label, label), Toast.LENGTH_SHORT).show()
                 },
             ),
         )
         if (!opened) {
-            Toast.makeText(context, "Press unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.press_demo_unavailable), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -173,15 +177,14 @@ private fun PressDemoScreen() {
             ) {
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    text = "Press & Hold Lab",
+                    text = axylString(R.string.press_demo_title),
                     color = Color(0xFFF4F6FF),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Tap to launch with a row clip-reveal. Hold past the system long-press timeout " +
-                        "for the action sheet; lift, then tap an action normally.",
+                    text = axylString(R.string.press_demo_body),
                     color = Color(0xFFB8C2E6),
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
@@ -197,7 +200,7 @@ private fun PressDemoScreen() {
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "Pill: 50 × 254 dp at 44 dp inset · bloom from touch x · hold to system timeout",
+                    text = axylString(R.string.press_demo_footer),
                     color = Color(0xFF8A96BE),
                     fontSize = 12.sp,
                 )
@@ -224,6 +227,10 @@ private fun DemoRow(
     onHold: () -> Unit,
 ) {
     val pressState = rememberPressRowState()
+    val label = axylString(app.labelRes)
+    val openLabel = axylString(R.string.press_demo_open, label)
+    val optionsLabel = axylString(R.string.press_demo_options, label)
+    val iconDescription = axylString(R.string.press_demo_icon, label)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -234,10 +241,10 @@ private fun DemoRow(
                 onTap = onTap,
                 onLongPress = { onHold() },
                 state = pressState,
-                onClickLabel = "Open ${app.label}",
-                onLongClickLabel = "Options for ${app.label}",
+                onClickLabel = openLabel,
+                onLongClickLabel = optionsLabel,
             )
-            .semantics { contentDescription = app.label }
+            .semantics { contentDescription = label }
             .padding(start = 56.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -255,7 +262,7 @@ private fun DemoRow(
                     }
                     .clip(RoundedCornerShape(14.dp))
                     .background(app.tint)
-                    .semantics { contentDescription = "${app.label} icon" },
+                    .semantics { contentDescription = iconDescription },
                 contentAlignment = Alignment.Center,
             ) {
                 PressGlyphIcon(
@@ -266,7 +273,7 @@ private fun DemoRow(
             }
             Spacer(Modifier.width(16.dp))
             Text(
-                text = app.label,
+                text = label,
                 color = Color(0xFFF3F5FF),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
@@ -284,7 +291,7 @@ class PressDemoTargetActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.setBackgroundDrawable(ColorDrawable(AndroidColor.rgb(14, 22, 48)))
-        val label = intent.getStringExtra(EXTRA_LABEL) ?: "Demo app"
+        val label = intent.getStringExtra(EXTRA_LABEL) ?: getString(R.string.press_demo_default_app)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 BackHandler { finish() }
@@ -301,7 +308,7 @@ class PressDemoTargetActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "Launched from row",
+                            text = axylString(R.string.press_demo_launched),
                             color = Color(0xFF9FB0FF),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -313,7 +320,7 @@ class PressDemoTargetActivity : ComponentActivity() {
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "ActivityOptions.makeClipRevealAnimation anchored to the row bounds",
+                            text = axylString(R.string.press_demo_launched_body),
                             color = Color(0xFFB8C2E6),
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
@@ -326,7 +333,7 @@ class PressDemoTargetActivity : ComponentActivity() {
                                 contentColor = PressMotionSpec.ActionIconGlyph,
                             ),
                         ) {
-                            Text("Back to demo", fontWeight = FontWeight.SemiBold)
+                            Text(axylString(R.string.press_demo_back), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

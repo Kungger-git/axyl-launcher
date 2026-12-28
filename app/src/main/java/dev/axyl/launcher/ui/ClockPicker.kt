@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.axyl.launcher.R
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.clock.ClockTimeState
 import dev.axyl.launcher.data.ClockAlignment
@@ -142,7 +145,7 @@ internal fun ClockPicker(
     BackHandler(onBack = onDismissRequest)
 
     AxylTransparentModalDialog(
-        paneTitle = "Clock style",
+        paneTitle = axylString(R.string.clock_style),
         onDismissRequest = onDismissRequest,
     ) {
         Box(
@@ -403,6 +406,9 @@ private fun PreviewCard(
     val tokens = remember(style, input) { style.tokens(input) }
     val shape = RoundedCornerShape(metrics.dp(Tuning.ClockPickerCornerDp))
     val borderColor = if (focused) accent.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.16f)
+    val styleName = clockStyleName(style)
+    val clickLabel = if (focused) axylString(R.string.clock_picker_apply, styleName) else axylString(R.string.clock_picker_show, styleName)
+    val previewDescription = if (focused) axylString(R.string.clock_preview_apply, styleName) else axylString(R.string.clock_preview, styleName)
     Box(
         modifier = Modifier
             .size(width = width, height = height)
@@ -413,16 +419,10 @@ private fun PreviewCard(
                 shape = shape,
             )
             .clickable(
-                onClickLabel = if (focused) "Apply ${style.displayName}" else "Show ${style.displayName}",
+                onClickLabel = clickLabel,
                 onClick = onClick,
             )
-            .semantics {
-                contentDescription = if (focused) {
-                    "${style.displayName} clock preview, tap to apply"
-                } else {
-                    "${style.displayName} clock preview"
-                }
-            },
+            .semantics { contentDescription = previewDescription },
     ) {
         CompositionLocalProvider(
             LocalDensity provides previewDensity,
@@ -457,6 +457,7 @@ private fun ClockPickerPanel(
         )
     }
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
     Box(
         modifier = modifier
             .clip(shape)
@@ -481,17 +482,17 @@ private fun ClockPickerPanel(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Clock style",
+                        text = axylString(R.string.clock_style),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = 20f,
                             weight = FontWeight.Bold,
-                            color = Tuning.SheetText,
+                            color = axylPrimaryText,
                             lineHeightSp = 25f,
                         ),
                     )
                     Text(
-                        text = focusedStyle.displayName,
+                        text = clockStyleName(focusedStyle),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = 13.5f,
@@ -503,12 +504,12 @@ private fun ClockPickerPanel(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${focusedStyle.subtitle} · Tap to apply",
+                        text = axylString(R.string.clock_subtitle_apply, clockStyleSubtitle(focusedStyle)),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = 11f,
                             weight = FontWeight.Normal,
-                            color = Tuning.SheetTextSecondary,
+                            color = axylSecondaryText,
                             lineHeightSp = 15f,
                         ),
                         maxLines = 1,
@@ -521,12 +522,12 @@ private fun ClockPickerPanel(
                         .heightIn(min = metrics.dp(metrics.touchSizeDp(40f)))
                         .clip(CircleShape)
                         .background(Tuning.SheetCard)
-                        .clickable(onClickLabel = "Close clock picker", onClick = onDone)
+                        .clickable(onClickLabel = axylString(R.string.close_clock_picker), onClick = onDone)
                         .padding(horizontal = metrics.dp(16f), vertical = metrics.dp(9f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Done",
+                        text = axylString(R.string.done),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = 13.5f,
@@ -539,10 +540,10 @@ private fun ClockPickerPanel(
             }
             Spacer(Modifier.size(metrics.dp(12f)))
             PickerSegmented(
-                title = "Hour format",
+                title = axylString(R.string.hour_format),
                 options = ClockHourFormat.entries,
                 selected = preferences.hourFormat,
-                label = { it.title },
+                label = { hourFormatLabel(it, context) },
                 onSelect = onHourFormatChange,
                 metrics = metrics,
                 accent = accent,
@@ -563,10 +564,10 @@ private fun ClockPickerPanel(
             )
             Spacer(Modifier.size(metrics.dp(10f)))
             PickerSegmented(
-                title = "Alignment",
+                title = axylString(R.string.alignment),
                 options = ClockAlignment.entries,
                 selected = preferences.alignment,
-                label = { it.title },
+                label = { alignmentLabel(it, context) },
                 onSelect = onAlignmentChange,
                 metrics = metrics,
                 accent = accent,
@@ -597,12 +598,12 @@ private fun ShowDateRow(
             .padding(horizontal = metrics.dp(16f), vertical = metrics.dp(8f)),
     ) {
         Text(
-            text = "Show date",
+            text = axylString(R.string.show_date),
             style = customTextStyle(
                 metrics = metrics,
                 fontSizeSp = 14.5f,
                 weight = FontWeight.Medium,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
                 lineHeightSp = 19f,
             ),
             modifier = Modifier.weight(1f),
@@ -636,18 +637,18 @@ private fun ClockSizeCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Size",
+                text = axylString(R.string.size),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = 14.5f,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = 19f,
                 ),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "$percent%",
+                text = axylString(R.string.percent_value, percent),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = 13.5f,
@@ -658,8 +659,8 @@ private fun ClockSizeCard(
             )
         }
         AxylSlider(
-            label = "Clock size",
-            valueText = "$percent%",
+            label = axylString(R.string.clock_size),
+            valueText = axylString(R.string.percent_value, percent),
             value = shown,
             min = Tuning.ClockSizeMinScale,
             max = Tuning.ClockSizeMaxScale,
@@ -706,7 +707,7 @@ private fun <T> PickerSegmented(
                 metrics = metrics,
                 fontSizeSp = 12f,
                 weight = FontWeight.SemiBold,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
                 lineHeightSp = 16f,
             ),
             modifier = Modifier.padding(start = metrics.dp(4f), bottom = metrics.dp(5f)),
@@ -722,6 +723,8 @@ private fun <T> PickerSegmented(
             options.forEach { option ->
                 key(option) {
                     val isSelected = option == selected
+                    val optionLabel = label(option)
+                    val optionDescription = axylString(R.string.clock_picker_option_description, title, optionLabel)
                     val itemModifier = Modifier
                         .weight(1f)
                         .heightIn(min = metrics.dp(metrics.touchSizeDp(42f)))
@@ -734,19 +737,19 @@ private fun <T> PickerSegmented(
                         )
                         .semantics {
                             this.selected = isSelected
-                            contentDescription = "$title ${label(option)}"
+                            contentDescription = optionDescription
                         }
                     Box(
                         modifier = itemModifier,
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = label(option),
+                            text = optionLabel,
                             style = customTextStyle(
                                 metrics = metrics,
                                 fontSizeSp = 14f,
                                 weight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) Tuning.SheetText else Tuning.SheetTextSecondary,
+                                color = if (isSelected) axylPrimaryText else axylSecondaryText,
                                 lineHeightSp = 18f,
                             ),
                             maxLines = 1,
@@ -760,3 +763,48 @@ private fun <T> PickerSegmented(
 }
 
 private val ClockPickerSideMarginDp = 24f
+
+private fun hourFormatLabel(format: ClockHourFormat, context: Context): String = when (format) {
+    ClockHourFormat.System -> context.getString(R.string.auto)
+    ClockHourFormat.Hour12 -> context.getString(R.string.hour_12)
+    ClockHourFormat.Hour24 -> context.getString(R.string.hour_24)
+}
+
+private fun alignmentLabel(alignment: ClockAlignment, context: Context): String = when (alignment) {
+    ClockAlignment.Start -> context.getString(R.string.left)
+    ClockAlignment.Center -> context.getString(R.string.center)
+}
+
+@Composable
+private fun clockStyleName(style: ClockStyle): String = axylString(
+    when (style.id) {
+        dev.axyl.launcher.data.ClockStyleIds.STACKED -> R.string.clock_style_name_stacked
+        dev.axyl.launcher.data.ClockStyleIds.THIN -> R.string.clock_style_name_thin
+        dev.axyl.launcher.data.ClockStyleIds.EDITORIAL -> R.string.clock_style_name_editorial
+        dev.axyl.launcher.data.ClockStyleIds.WORD -> R.string.clock_style_name_word
+        dev.axyl.launcher.data.ClockStyleIds.PROMPT -> R.string.clock_style_name_prompt
+        dev.axyl.launcher.data.ClockStyleIds.ANALOG -> R.string.clock_style_name_analog
+        dev.axyl.launcher.data.ClockStyleIds.KAIJU -> R.string.clock_style_name_kaiju
+        dev.axyl.launcher.data.ClockStyleIds.ORBITAL -> R.string.clock_style_name_orbital
+        dev.axyl.launcher.data.ClockStyleIds.SPLIT -> R.string.clock_style_name_split
+        dev.axyl.launcher.data.ClockStyleIds.READOUT -> R.string.clock_style_name_readout
+        else -> R.string.clock_style_name_terminal
+    },
+)
+
+@Composable
+private fun clockStyleSubtitle(style: ClockStyle): String = axylString(
+    when (style.id) {
+        dev.axyl.launcher.data.ClockStyleIds.STACKED -> R.string.clock_style_subtitle_stacked
+        dev.axyl.launcher.data.ClockStyleIds.THIN -> R.string.clock_style_subtitle_thin
+        dev.axyl.launcher.data.ClockStyleIds.EDITORIAL -> R.string.clock_style_subtitle_editorial
+        dev.axyl.launcher.data.ClockStyleIds.WORD -> R.string.clock_style_subtitle_word
+        dev.axyl.launcher.data.ClockStyleIds.PROMPT -> R.string.clock_style_subtitle_prompt
+        dev.axyl.launcher.data.ClockStyleIds.ANALOG -> R.string.clock_style_subtitle_analog
+        dev.axyl.launcher.data.ClockStyleIds.KAIJU -> R.string.clock_style_subtitle_kaiju
+        dev.axyl.launcher.data.ClockStyleIds.ORBITAL -> R.string.clock_style_subtitle_orbital
+        dev.axyl.launcher.data.ClockStyleIds.SPLIT -> R.string.clock_style_subtitle_split
+        dev.axyl.launcher.data.ClockStyleIds.READOUT -> R.string.clock_style_subtitle_readout
+        else -> R.string.clock_style_subtitle_terminal
+    },
+)

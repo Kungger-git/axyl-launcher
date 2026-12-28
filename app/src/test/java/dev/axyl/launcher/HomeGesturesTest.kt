@@ -14,6 +14,14 @@ import org.junit.Test
 
 class HomeGesturesTest {
     @Test
+    fun `system rtl and left-handed mirroring combine exclusively`() {
+        assertEquals(false, dev.axyl.launcher.ui.HomeMirroring.mirrored(leftHanded = false, rtl = false))
+        assertEquals(true, dev.axyl.launcher.ui.HomeMirroring.mirrored(leftHanded = true, rtl = false))
+        assertEquals(true, dev.axyl.launcher.ui.HomeMirroring.mirrored(leftHanded = false, rtl = true))
+        assertEquals(false, dev.axyl.launcher.ui.HomeMirroring.mirrored(leftHanded = true, rtl = true))
+    }
+
+    @Test
     fun `upward swipe requires vertical dominance and threshold`() {
         assertTrue(HomeGestureMath.isUpwardSwipe(totalDx = 0f, totalDy = -80f, thresholdPx = 56f))
         assertTrue(HomeGestureMath.isUpwardSwipe(totalDx = 30f, totalDy = -80f, thresholdPx = 56f))

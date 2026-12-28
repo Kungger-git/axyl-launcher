@@ -68,6 +68,7 @@ data class HomeActions(
     val onWaveWidthChange: (Float) -> Unit,
     val onHapticsChange: (Boolean) -> Unit,
     val onLeftHandedChange: (Boolean) -> Unit,
+    val onTextContrastChange: (Boolean) -> Unit,
     val onExportSettings: () -> Unit,
     val onImportSettings: () -> Unit,
     // Apps.

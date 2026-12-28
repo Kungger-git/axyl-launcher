@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
             val granted = result.resultCode == RESULT_OK && isDeviceAdminActive()
             lifecycleScope.launch { settingsRepository.setDoubleTapToLock(granted) }
             if (!granted) {
-                Toast.makeText(this, "Device admin not enabled", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.device_admin_not_enabled), Toast.LENGTH_SHORT).show()
             }
         }
         hiddenAppsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
             if (result.resultCode == RESULT_OK) {
                 pending?.invoke()
             } else {
-                Toast.makeText(this, "Authentication cancelled", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.authentication_cancelled), Toast.LENGTH_SHORT).show()
             }
         }
         refreshClock()
@@ -198,11 +198,12 @@ class MainActivity : ComponentActivity() {
                 settingsRepository.clockPreferences.collect { clockPreferences.value = it }
             }
             val clockRuntime = remember { ClockRuntime(clockSource, clockPreferences) }
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
+            val sheetSettings = settings ?: LauncherSettings()
             CompositionLocalProvider(LocalClockRuntime provides clockRuntime) {
             ClockRuntimeSync(clockRuntime)
-            AxylTheme {
+            AxylTheme(textContrast = sheetSettings.textContrast) {
                 val context = LocalContext.current
-                val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
                 val rawIndex by appRepository.index.collectAsStateWithLifecycle()
                 val iconVersion by appRepository.iconVersion.collectAsStateWithLifecycle()
                 val resumeKey by resumeTick
@@ -213,7 +214,6 @@ class MainActivity : ComponentActivity() {
                 val notificationCounts by NotificationCenter.counts.collectAsStateWithLifecycle()
                 val scope = rememberCoroutineScope()
 
-                val sheetSettings = settings ?: LauncherSettings()
                 val locationGranted = remember(permissionRev, resumeKey) { hasLocationPermission() }
                 val calendarGranted = remember(permissionRev, resumeKey) {
                     checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -387,7 +387,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Toast.makeText(
                                 context,
-                                if (ok) "Settings exported" else "Couldn't export settings",
+                                if (ok) context.getString(R.string.settings_exported) else context.getString(R.string.settings_export_failed),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -409,10 +409,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             if (decoded == null) {
-                                Toast.makeText(context, "Couldn't import settings", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.settings_import_failed), Toast.LENGTH_SHORT).show()
                             } else {
                                 settingsRepository.importSettings(decoded.launcher, decoded.clock)
-                                Toast.makeText(context, "Settings imported", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.settings_imported), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -438,7 +438,7 @@ class MainActivity : ComponentActivity() {
                         try {
                             calendarLauncher.launch(Manifest.permission.READ_CALENDAR)
                         } catch (_: Exception) {
-                            Toast.makeText(context, "Couldn't request calendar access", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.calendar_request_failed), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onWeatherEnabledChange = { enabled ->
@@ -474,7 +474,7 @@ class MainActivity : ComponentActivity() {
                                 ),
                             )
                         } catch (_: Exception) {
-                            Toast.makeText(context, "Couldn't request location access", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.location_request_failed), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onMediaPlayerEnabledChange = { enabled ->
@@ -581,18 +581,21 @@ class MainActivity : ComponentActivity() {
                     onLeftHandedChange = { enabled ->
                         scope.launch { settingsRepository.setLeftHanded(enabled) }
                     },
+                    onTextContrastChange = { enabled ->
+                        scope.launch { settingsRepository.setTextContrast(enabled) }
+                    },
                     onExportSettings = {
                         try {
                             exportLauncher.launch("axyl-settings.json")
                         } catch (_: Exception) {
-                            Toast.makeText(context, "No file picker available", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.no_file_picker), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onImportSettings = {
                         try {
                             importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
                         } catch (_: Exception) {
-                            Toast.makeText(context, "No file picker available", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.no_file_picker), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onShowNotificationDotsChange = { enabled ->
@@ -625,7 +628,7 @@ class MainActivity : ComponentActivity() {
                             if (isDeviceSecure()) {
                                 scope.launch { settingsRepository.setLockHiddenApps(true) }
                             } else {
-                                Toast.makeText(context, "Set a screen lock first", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.set_screen_lock_first), Toast.LENGTH_SHORT).show()
                                 scope.launch { settingsRepository.setLockHiddenApps(false) }
                             }
                         } else {
@@ -636,22 +639,22 @@ class MainActivity : ComponentActivity() {
                         if (!sheetSettings.lockHiddenApps) {
                             open()
                         } else if (!isDeviceSecure()) {
-                            Toast.makeText(context, "Set a screen lock first", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.set_screen_lock_first), Toast.LENGTH_SHORT).show()
                         } else {
                             val keyguard = getSystemService(KeyguardManager::class.java)
                             val intent = keyguard?.createConfirmDeviceCredentialIntent(
-                                Tuning.HiddenAppsConfirmTitle,
-                                Tuning.HiddenAppsConfirmBody,
+                                getString(R.string.hidden_apps_confirm_title),
+                                getString(R.string.hidden_apps_confirm_body),
                             )
                             if (intent == null) {
-                                Toast.makeText(context, "Set a screen lock first", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.set_screen_lock_first), Toast.LENGTH_SHORT).show()
                             } else {
                                 pendingHiddenAppsOpen = open
                                 try {
                                     hiddenAppsLauncher.launch(intent)
                                 } catch (_: Exception) {
                                     pendingHiddenAppsOpen = null
-                                    Toast.makeText(context, "Couldn't request unlock", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.unlock_request_failed), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -752,7 +755,7 @@ class MainActivity : ComponentActivity() {
             try {
                 startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } catch (_: Exception) {
-                Toast.makeText(this, "Couldn't open notification access settings", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.notification_settings_failed), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -760,7 +763,7 @@ class MainActivity : ComponentActivity() {
     private fun addWidget(option: WidgetProviderOption) {
         val id = widgetHost.allocateId()
         if (id <= 0) {
-            Toast.makeText(this, "Couldn't allocate a widget slot", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.widget_slot_failed), Toast.LENGTH_SHORT).show()
             return
         }
         pendingWidgetId = id
@@ -777,7 +780,7 @@ class MainActivity : ComponentActivity() {
             widgetBindLauncher.launch(intent)
         } catch (_: Exception) {
             cleanupPendingWidget()
-            Toast.makeText(this, "Couldn't request widget binding", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.widget_binding_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -851,7 +854,7 @@ class MainActivity : ComponentActivity() {
             val launcherApps = getSystemService(LauncherApps::class.java)
             val user = resolveUserFor(entry)
             if (launcherApps == null || user == null) {
-                Toast.makeText(this, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.open_failed, entry.label), Toast.LENGTH_SHORT).show()
                 return
             }
             launcherApps.startMainActivity(
@@ -862,7 +865,7 @@ class MainActivity : ComponentActivity() {
             )
         } catch (_: Exception) {
             appRepository.refresh()
-            Toast.makeText(this, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.open_failed, entry.label), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -893,7 +896,7 @@ class MainActivity : ComponentActivity() {
                     launcherApps.startMainActivity(component, user, null, null)
                 } catch (_: Exception) {
                     appRepository.refresh()
-                    Toast.makeText(this, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.open_failed, entry.label), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -904,12 +907,12 @@ class MainActivity : ComponentActivity() {
             val launcherApps = getSystemService(LauncherApps::class.java)
             val user = resolveUserFor(entry)
             if (launcherApps == null || user == null) {
-                Toast.makeText(this, "Couldn't open shortcut", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.open_shortcut_failed), Toast.LENGTH_SHORT).show()
                 return
             }
             launcherApps.startShortcut(entry.packageName, shortcutId, null, null, user)
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open shortcut", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.open_shortcut_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -917,7 +920,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open the clock app", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.open_clock_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -925,7 +928,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open that setting", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.open_setting_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -941,7 +944,7 @@ class MainActivity : ComponentActivity() {
                 val uri = Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}")
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {
-                Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.open_browser_failed), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -961,12 +964,12 @@ class MainActivity : ComponentActivity() {
     private fun requestDeviceAdmin() {
         val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
             putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, deviceAdminComponent())
-            putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, Tuning.DeviceAdminExplanation)
+            putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.device_admin_explanation))
         }
         try {
             deviceAdminLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open Device Admin settings", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.device_admin_settings_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -983,14 +986,14 @@ class MainActivity : ComponentActivity() {
 
     private fun performDoubleTapLock() {
         if (!isDeviceAdminActive()) {
-            Toast.makeText(this, "Enable Device Admin to lock", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.enable_device_admin_to_lock), Toast.LENGTH_SHORT).show()
             requestDeviceAdmin()
             return
         }
         try {
             getSystemService(DevicePolicyManager::class.java)?.lockNow()
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't lock the screen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.lock_screen_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1005,7 +1008,7 @@ class MainActivity : ComponentActivity() {
     private fun configureExistingWidget(id: Int) {
         val intent = widgetHost.configureIntent(id)
         if (intent == null) {
-            Toast.makeText(this, "This widget has no configuration", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.widget_no_config), Toast.LENGTH_SHORT).show()
             return
         }
         pendingReconfigureId = id
@@ -1013,7 +1016,7 @@ class MainActivity : ComponentActivity() {
             widgetReconfigureLauncher.launch(intent)
         } catch (_: Exception) {
             pendingReconfigureId = null
-            Toast.makeText(this, "Couldn't open widget configuration", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.widget_config_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1042,7 +1045,7 @@ class MainActivity : ComponentActivity() {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open app info", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.app_info_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1054,7 +1057,7 @@ class MainActivity : ComponentActivity() {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open uninstaller", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.uninstaller_failed), Toast.LENGTH_SHORT).show()
         }
     }
 

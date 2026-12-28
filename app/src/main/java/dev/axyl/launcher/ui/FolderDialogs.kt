@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.ui.press.LocalReducedMotion
@@ -123,12 +124,12 @@ fun FolderPickerOverlay(
                 .padding(Tuning.FolderPickerPaddingDp.dp),
         ) {
             Text(
-                text = "Add to folder",
+                text = axylString(R.string.add_to_folder_title),
                 style = customTextStyle(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderPickerTitleFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -141,7 +142,7 @@ fun FolderPickerOverlay(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderPickerSubtitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -156,9 +157,9 @@ fun FolderPickerOverlay(
                 PickerRow(
                     metrics = metrics,
                     accent = accent,
-                    label = "New folder",
+                    label = axylString(R.string.new_folder_action),
                     countLabel = null,
-                    onClickLabel = "Create a new folder for ${target.label}",
+                    onClickLabel = axylString(R.string.new_folder_for_app, target.label),
                     onClick = onNewFolder,
                     preview = {
                         Box(
@@ -181,8 +182,8 @@ fun FolderPickerOverlay(
                         metrics = metrics,
                         accent = accent,
                         label = folder.name,
-                        countLabel = "${folder.apps.size} ${if (folder.apps.size == 1) "app" else "apps"}",
-                        onClickLabel = "Add ${target.label} to ${folder.name}",
+                        countLabel = axylPlural(R.plurals.app_count, folder.apps.size, folder.apps.size),
+                        onClickLabel = axylString(R.string.add_app_to_folder, target.label, folder.name),
                         onClick = { onPickFolder(folder) },
                         preview = {
                             FolderTile(
@@ -238,7 +239,7 @@ private fun PickerRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -251,7 +252,7 @@ private fun PickerRow(
                         metrics = metrics,
                         fontSizeSp = Tuning.FolderPickerSubtitleFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -306,7 +307,7 @@ fun FolderNameDialog(
                 metrics = metrics,
                 fontSizeSp = Tuning.FolderDialogTitleFontSizeSp,
                 weight = FontWeight.Bold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
             maxLines = 1,
             softWrap = false,
@@ -320,7 +321,7 @@ fun FolderNameDialog(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderDialogBodyFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
             )
         }
@@ -336,12 +337,12 @@ fun FolderNameDialog(
         ) {
             if (draft.isEmpty()) {
                 Text(
-                    text = "Folder name",
+                    text = axylString(R.string.folder_name),
                     style = customTextStyle(
                         metrics = metrics,
                         fontSizeSp = Tuning.FolderDialogFieldFontSizeSp,
                         weight = FontWeight.Normal,
-                        color = Tuning.SheetTextSecondary,
+                        color = axylSecondaryText,
                     ),
                     modifier = Modifier.padding(horizontal = metrics.dp(Tuning.FolderDialogFieldPaddingDp)),
                 )
@@ -354,7 +355,7 @@ fun FolderNameDialog(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderDialogFieldFontSizeSp,
                     weight = FontWeight.Medium,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(
@@ -372,7 +373,7 @@ fun FolderNameDialog(
         DialogButtons(
             metrics = metrics,
             accent = accent,
-            cancelLabel = "Cancel",
+            cancelLabel = axylString(R.string.cancel),
             confirmLabel = confirmLabel,
             confirmEnabled = canConfirm,
             danger = false,
@@ -400,7 +401,7 @@ fun FolderConfirmDialog(
                 metrics = metrics,
                 fontSizeSp = Tuning.FolderDialogTitleFontSizeSp,
                 weight = FontWeight.Bold,
-                color = Tuning.SheetText,
+                color = axylPrimaryText,
             ),
         )
         Spacer(Modifier.height(metrics.dp(Tuning.FolderDialogGapDp)))
@@ -410,14 +411,14 @@ fun FolderConfirmDialog(
                 metrics = metrics,
                 fontSizeSp = Tuning.FolderDialogBodyFontSizeSp,
                 weight = FontWeight.Normal,
-                color = Tuning.SheetTextSecondary,
+                color = axylSecondaryText,
             ),
         )
         Spacer(Modifier.height(metrics.dp(Tuning.FolderDialogGapDp + 4f)))
         DialogButtons(
             metrics = metrics,
             accent = accent,
-            cancelLabel = "Cancel",
+            cancelLabel = axylString(R.string.cancel),
             confirmLabel = confirmLabel,
             confirmEnabled = true,
             danger = true,
@@ -501,7 +502,7 @@ private fun DialogButtons(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderDialogButtonFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
             )
@@ -530,7 +531,7 @@ private fun DialogButtons(
                     metrics = metrics,
                     fontSizeSp = Tuning.FolderDialogButtonFontSizeSp,
                     weight = FontWeight.Bold,
-                    color = if (confirmEnabled) contentColorOn(confirmColor) else Tuning.SheetTextSecondary,
+                    color = if (confirmEnabled) contentColorOn(confirmColor) else axylSecondaryText,
                 ),
                 maxLines = 1,
             )

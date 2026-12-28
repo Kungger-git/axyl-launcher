@@ -1,5 +1,8 @@
 package dev.axyl.launcher.ui.clock
 
+import dev.axyl.launcher.R
+import dev.axyl.launcher.ui.axylString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -85,6 +88,7 @@ object SplitClockStyle : ClockStyle {
 
     @Composable
     override fun Render(time: ClockTimeState, tokens: ClockTokens) {
+    val splitDescription = axylString(R.string.clock_time_accessibility, axylString(R.string.clock_style_name_split), time.timeText)
         val timeStyle = rememberClockTextStyle(tokens)
         val alignment = when {
             tokens.alignment == ClockAlignment.Center -> Alignment.CenterHorizontally
@@ -96,7 +100,7 @@ object SplitClockStyle : ClockStyle {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .semantics { contentDescription = "Split numeral clock ${time.timeText}" }
+                        .semantics { contentDescription = splitDescription }
                         .clockTimeInteraction(),
                 ) {
                     SplitFlapCell(text = time.paddedHour, tokens = tokens, style = timeStyle)

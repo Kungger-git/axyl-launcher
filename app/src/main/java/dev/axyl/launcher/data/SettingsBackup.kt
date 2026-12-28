@@ -43,6 +43,7 @@ object SettingsBackup {
         root.put("waveWidthDp", settings.waveWidthDp.toDouble())
         root.put("hapticsEnabled", settings.hapticsEnabled)
         root.put("leftHanded", settings.leftHanded)
+        root.put("textContrast", settings.textContrast)
         root.put("showNotificationDots", settings.showNotificationDots)
         root.put("iconShape", settings.iconShape.storageKey)
         root.put("tintedIcons", settings.tintedIcons)
@@ -119,6 +120,7 @@ object SettingsBackup {
                 waveWidthDp = float("waveWidthDp", d.waveWidthDp),
                 hapticsEnabled = bool("hapticsEnabled", d.hapticsEnabled),
                 leftHanded = bool("leftHanded", d.leftHanded),
+                textContrast = bool("textContrast", d.textContrast),
                 showNotificationDots = bool("showNotificationDots", d.showNotificationDots),
                 iconShape = CustomizationRules.iconShapeOrNull(string("iconShape", "")) ?: d.iconShape,
                 tintedIcons = bool("tintedIcons", d.tintedIcons),

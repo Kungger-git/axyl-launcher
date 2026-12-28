@@ -25,6 +25,8 @@ test-only exception) and no rewrites/migrations.
 ## File map (files >500 lines: search with `rg -n`, read by range; never reread whole)
 - `build.sh` — tests + signed R8 release APK + signature/manifest checks (`--install`
   installs/launches). Releases use a private local key; keep it intact.
+- `.github/workflows/ci.yml` — CI runs `./build.sh` with an ephemeral runner key; never
+  inject or commit signing secrets. `ROADMAP.md` — completed phases and deferred work.
 - `gradle/libs.versions.toml` — pinned dependency/tool versions. `app/build.gradle.kts` —
   app config, Compose/DataStore deps, release signing, R8.
 - `app/src/main/AndroidManifest.xml` — HOME activity, press demo, device-admin receiver,
@@ -71,16 +73,21 @@ test-only exception) and no rewrites/migrations.
   list and fixed-two-column landscape grid), `HomeGestures.kt` (pure swipe/scroll math),
   `AppRow.kt`, `GroupSection.kt`, `RailCanvas.kt`, `OverlayDialog.kt`, `WidgetPage.kt`,
   `HomeActions.kt`, `Glyphs.kt`, `SheetGlyphs.kt`, `Step5Glyphs.kt`, `TierGlyphs.kt`,
-  `AxylFont.kt`, `AxylTheme.kt`.
+  `AxylFont.kt`, `AxylTheme.kt` (live `axylPrimaryText`/`axylSecondaryText` + Text
+  contrast), `AxylStrings.kt`/`LocalizedText.kt` (resource lookup and localized labels).
+  `HomeStyle.kt` also holds `HomeMirroring` (left-handed XOR RTL) and `LocalAxylRtl`.
 - `ui/clock/` — registry/model/render; `ClockStyleRegistry`, `ClockModel`, `ClockLayout`,
   `ClockRender`, and style files (Terminal, Stacked, Thin, Editorial, Word, Prompt,
   Analog, Kaiju, Orbital, Readout, Split, Legacy).
 - `ui/press/` — press-and-hold gesture, action model/controller, depth/motion, launch,
   glyphs, `PressDemoActivity.kt`.
 - `app/src/test/java/dev/axyl/launcher/` — 15 JVM suites for search/calculator,
-  settings/backup, shortcuts, notifications, weather/alarm/calendar, icons/profiles,
-  landscape/rail/sheet/press/clock/telemetry and Home gestures/scroll math.
-- `app/src/main/res/`, `licenses/` — strings/theme/vectors/fonts and OFL licenses.
+  settings/backup (incl. Text contrast), shortcuts, notifications,
+  weather/alarm/calendar, icons/profiles, landscape/rail/sheet/press/clock/telemetry and
+  Home gestures/scroll/mirroring math.
+- `app/src/main/res/`, `licenses/` — `values/strings.xml` (user-facing copy; English at
+  launch), theme/vectors/fonts and OFL licenses. Use resources and start/end layout; keep
+  directional glyphs mirrored via `LocalAxylRtl`.
 
 ## Token rules and skills
 - Edit files with the edit tool, not Python/sed heredocs. Do not reread unchanged files;

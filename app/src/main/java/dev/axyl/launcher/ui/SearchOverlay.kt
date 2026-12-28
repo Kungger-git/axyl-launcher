@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.data.IconShape
@@ -80,7 +81,7 @@ fun SearchOverlay(
     onWebSearch: (String) -> Unit,
 ) {
     AxylModalDialog(
-        paneTitle = "Search",
+        paneTitle = axylString(R.string.search),
         onDismissRequest = onDismiss,
         dismissOnBackPress = false,
     ) {
@@ -229,18 +230,18 @@ private fun SearchOverlayContent(
             ) {
                 SearchGlyph(
                     modifier = Modifier.size(metrics.dp(Tuning.SearchCloseGlyphDp)),
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 )
                 Spacer(Modifier.width(metrics.dp(Tuning.SearchGlyphGapDp)))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "Search apps, calculate, or find settings",
+                            text = axylString(R.string.search_hint),
                             style = customTextStyle(
                                 metrics = metrics,
                                 fontSizeSp = Tuning.SearchFieldFontSizeSp,
                                 weight = FontWeight.Normal,
-                                color = Tuning.SheetTextSecondary,
+                                color = axylSecondaryText,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -254,7 +255,7 @@ private fun SearchOverlayContent(
                             metrics = metrics,
                             fontSizeSp = Tuning.SearchFieldFontSizeSp,
                             weight = FontWeight.Medium,
-                            color = Tuning.SheetText,
+                            color = axylPrimaryText,
                         ),
                         cursorBrush = SolidColor(accent),
                         modifier = Modifier
@@ -270,13 +271,13 @@ private fun SearchOverlayContent(
                             interactionSource = cancelInteraction,
                             indication = null,
                             role = Role.Button,
-                            onClickLabel = "Cancel search",
+                            onClickLabel = axylString(R.string.cancel_search),
                         ) { dismiss() }
                         .padding(horizontal = metrics.dp(Tuning.SearchFieldHorizontalPaddingDp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = axylString(R.string.cancel),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = Tuning.SearchResultTitleFontSizeSp,
@@ -300,12 +301,12 @@ private fun SearchOverlayContent(
             ) {
                 if (query.isBlank()) {
                     Text(
-                        text = "Search apps by name, initials or package, type a calculation like (12+4)*3, or find a settings shortcut.",
+                        text = axylString(R.string.search_help),
                         style = customTextStyle(
                             metrics = metrics,
                             fontSizeSp = Tuning.SearchHintFontSizeSp,
                             weight = FontWeight.Normal,
-                            color = Tuning.SheetTextSecondary,
+                            color = axylSecondaryText,
                             lineHeightSp = Tuning.SearchHintLineHeightSp,
                         ),
                         modifier = Modifier.padding(
@@ -315,11 +316,11 @@ private fun SearchOverlayContent(
                     )
                 } else {
                     if (results.apps.isNotEmpty()) {
-                        SearchSectionHeader("APPS", metrics)
+                        SearchSectionHeader(axylString(R.string.search_section_apps), metrics)
                         results.apps.forEach { entry ->
                             val icon = remember(entry.key, iconVersion) { iconFor(entry.key) }
                             val subtitle = if (entry.isSecondaryProfile) {
-                                "${entry.packageName} · ${entry.profileLabel ?: Tuning.ProfileDefaultLabel}"
+                                axylString(R.string.search_result_subtitle, entry.packageName, entry.profileLabel ?: axylString(R.string.profile_default_label))
                             } else {
                                 entry.packageName
                             }
@@ -328,14 +329,14 @@ private fun SearchOverlayContent(
                                 subtitle = subtitle,
                                 metrics = metrics,
                                 accent = accent,
-                                onClickLabel = "Open ${entry.label}",
+                                onClickLabel = axylString(R.string.open_app, entry.label),
                                 onClick = {
                                     dismiss()
                                     onLaunchApp(entry)
                                 },
                                 pressController = pressController,
                                 onLongPress = { anchor -> onAppLongPress(entry, anchor) },
-                                longClickLabel = "App options for ${entry.label}",
+                                longClickLabel = axylString(R.string.app_options, entry.label),
                                 leading = {
                                     AppIcon(
                                         bitmap = icon,
@@ -347,12 +348,12 @@ private fun SearchOverlayContent(
                         }
                     }
                     results.calculator?.let { value ->
-                        SearchSectionHeader("CALCULATOR", metrics)
+                        SearchSectionHeader(axylString(R.string.search_section_calculator), metrics)
                         SearchResultRow(
                             title = "= $value",
-                            subtitle = if (copied) "Copied" else "Tap to copy result",
+                            subtitle = if (copied) axylString(R.string.search_copied) else axylString(R.string.search_copy_hint),
                             metrics = metrics,
-                            onClickLabel = "Copy $value",
+                            onClickLabel = axylString(R.string.search_copy_result, value),
                             onClick = {
                                 clipboard.setText(AnnotatedString(value))
                                 copied = true
@@ -366,7 +367,7 @@ private fun SearchOverlayContent(
                         )
                     }
                     if (results.settings.isNotEmpty()) {
-                        SearchSectionHeader("SETTINGS", metrics)
+                        SearchSectionHeader(axylString(R.string.search_section_settings), metrics)
                         results.settings.forEach { shortcut ->
                             SettingsShortcutRow(
                                 shortcut = shortcut,
@@ -380,12 +381,12 @@ private fun SearchOverlayContent(
                         }
                     }
                     results.webQuery?.let { web ->
-                        SearchSectionHeader("WEB", metrics)
+                        SearchSectionHeader(axylString(R.string.search_section_web), metrics)
                         SearchResultRow(
-                            title = "Search the web for \u201C$web\u201D",
-                            subtitle = "Browser",
+                            title = axylString(R.string.search_web_title, web),
+                            subtitle = axylString(R.string.browser),
                             metrics = metrics,
-                            onClickLabel = "Search the web for $web",
+                            onClickLabel = axylString(R.string.search_web, web),
                             onClick = {
                                 dismiss()
                                 onWebSearch(web)
@@ -393,7 +394,7 @@ private fun SearchOverlayContent(
                             leading = {
                                 WebGlyph(
                                     modifier = Modifier.size(metrics.dp(Tuning.SearchResultIconDp)),
-                                    color = Tuning.SheetText,
+                                    color = axylPrimaryText,
                                 )
                             },
                         )
@@ -413,7 +414,7 @@ private fun SearchSectionHeader(text: String, metrics: HomeMetrics) {
             metrics = metrics,
             fontSizeSp = Tuning.SearchSectionLabelFontSizeSp,
             weight = FontWeight.SemiBold,
-            color = Tuning.SheetTextSecondary,
+            color = axylSecondaryText,
         ),
         modifier = Modifier.padding(
             start = metrics.dp(4f),
@@ -430,11 +431,12 @@ private fun SettingsShortcutRow(
     accent: Color,
     onClick: () -> Unit,
 ) {
+    val title = settingsShortcutTitle(shortcut.id)
     SearchResultRow(
-        title = shortcut.label,
-        subtitle = "Settings shortcut",
+        title = title,
+        subtitle = axylString(R.string.settings_shortcut),
         metrics = metrics,
-        onClickLabel = "Open ${shortcut.label} settings",
+        onClickLabel = axylString(R.string.open_settings_shortcut, title),
         onClick = onClick,
         leading = {
             SettingsShortcutGlyph(
@@ -473,7 +475,7 @@ private fun SearchResultRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SearchResultTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -486,7 +488,7 @@ private fun SearchResultRow(
                     metrics = metrics,
                     fontSizeSp = Tuning.SearchResultSubtitleFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

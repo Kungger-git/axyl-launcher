@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.axyl.launcher.R
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.widgets.PinnedWidgetInfo
 import dev.axyl.launcher.widgets.WidgetHostManager
@@ -381,7 +382,7 @@ private fun PinnedWidgetSlot(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetRowTitleFontSizeSp,
                     weight = FontWeight.SemiBold,
-                    color = Tuning.SheetText,
+                    color = axylPrimaryText,
                     lineHeightSp = Tuning.SheetRowTitleLineHeightSp,
                 ),
                 maxLines = 1,
@@ -394,7 +395,7 @@ private fun PinnedWidgetSlot(
                     metrics = metrics,
                     fontSizeSp = Tuning.SheetNoteFontSizeSp,
                     weight = FontWeight.Normal,
-                    color = Tuning.SheetTextSecondary,
+                    color = axylSecondaryText,
                     lineHeightSp = Tuning.SheetNoteLineHeightSp,
                 ),
             )
@@ -419,6 +420,9 @@ internal fun WidgetPageIndicator(
     )
     if (alpha <= 0.001f) return
     val activeDot = HomePagerMath.activeDotIndex(mirrored, activePage)
+    val pageDescription = axylString(
+        if (activePage == HomePagerMath.WIDGETS) R.string.widget_page else R.string.home_page,
+    )
     Row(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
@@ -429,11 +433,7 @@ internal fun WidgetPageIndicator(
                 vertical = metrics.dp(Tuning.WidgetIndicatorPaddingVerticalDp),
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = if (activePage == HomePagerMath.WIDGETS) {
-                    "Widget page"
-                } else {
-                    "Home page"
-                }
+                contentDescription = pageDescription
             },
         horizontalArrangement = Arrangement.spacedBy(metrics.dp(Tuning.WidgetIndicatorDotGapDp)),
         verticalAlignment = Alignment.CenterVertically,

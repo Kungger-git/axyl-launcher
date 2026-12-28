@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.axyl.launcher.Tuning
@@ -106,7 +107,12 @@ fun ClockGlyph(modifier: Modifier = Modifier, color: Color = Tuning.TextPrimary)
 
 @Composable
 fun ChevronGlyph(expanded: Boolean, modifier: Modifier = Modifier, color: Color = Tuning.TextPrimary) {
-    Canvas(modifier) {
+    val rtl = LocalAxylRtl.current
+    Canvas(
+        modifier.graphicsLayer {
+            if (!expanded) scaleX = if (rtl) -1f else 1f
+        },
+    ) {
         val unit = size.minDimension / 24f
         val stroke = Stroke(width = 2.2f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val w = size.width / 2f
