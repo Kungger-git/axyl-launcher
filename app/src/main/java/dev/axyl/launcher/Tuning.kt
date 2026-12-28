@@ -122,6 +122,7 @@ object Tuning {
     // 2 dp below the landscape date press target (top 62 + 48 dp minimum = 110 dp).
     const val LandscapeFavoritesTopDp = 112f
     const val LandscapeFavoritesColumnGapDp = 12f
+    const val LandscapeFavoritesColumns = 2
     const val LandscapeIconLabelGapDp = 12f
     const val LandscapeListRowLeftDp = 20f
     const val LandscapeSectionTopPaddingDp = 10f
@@ -183,8 +184,7 @@ object Tuning {
     const val ClockSlotTopClearanceDp = 6f
     const val ClockSlotMinTopDp = 44f
     const val ClockSlotBottomGapDp = 4f
-    // Non-Terminal styles fit inside this centered optical column so they never reach the
-    // search button in the top corner, even with enlarged system fonts.
+    // Non-Terminal styles fit inside this optical column even with enlarged system fonts.
     const val ClockContentMaxWidthDp = 220f
     const val ClockStyleCrossfadeMs = 180
     const val ClockPickerPreviewMaxWidthDp = 286f
@@ -218,6 +218,13 @@ object Tuning {
     const val FavoriteIconCornerFraction = 0.24f
     const val DefaultFavoriteCount = 8
     const val IconRenderSizePx = 160
+    // Favorites scroll under the pinned clock/glance; clipped at both edges with a top-only fade.
+    const val FavoritesScrollFadeDp = 24f
+    const val FavoritesScrollEndGapDp = 12f
+    const val FavoritesScrollbarWidthDp = 2.5f
+    const val FavoritesScrollbarMarginDp = 4f
+    const val FavoritesScrollbarMinThumbDp = 32f
+    const val FavoritesScrollbarFadeMs = 140
 
     // ---------------------------------------------------------------- Home folders
     // A folder row occupies the same slot as an app row, so only its tray internals and modal
@@ -641,15 +648,8 @@ object Tuning {
     val GlancePillBackground = EmberPalette.Bg.copy(alpha = GlancePillTintAlpha)
     val GlancePillStroke = EmberPalette.Fg.copy(alpha = 0.22f)
 
-    // Lightweight system telemetry used by the search capsule and CLI readout.
+    // Lightweight system telemetry polled only while the CLI readout clock is on Home.
     const val SystemStatusRefreshMs = 30_000L
-    const val SystemCapsuleDotDp = 6f
-    const val SystemCapsuleDividerHeightDp = 18f
-    const val SystemCapsuleTextFontSizeSp = 11.5f
-    const val SystemCapsuleTextLineHeightSp = 14f
-    const val SystemCapsuleDotGapDp = 6f
-    const val SystemCapsuleGlyphGapDp = 8f
-    const val SystemCapsuleDividerGapDp = 8f
 
     // Weather (Open-Meteo) and location/calendar refresh timing.
     const val WeatherRefreshIntervalMs = 15 * 60 * 1000L
@@ -727,9 +727,6 @@ object Tuning {
     val WidgetActionBackground = EmberPalette.Fg.copy(alpha = 0.12f)
 
     // ---------------------------------------------------------------- universal search (tier A1)
-    const val SearchButtonMarginDp = 36f
-    // Preserve the portrait clock column's clearance from the former 112dp search capsule.
-    const val ClockSearchClearanceWidthDp = 112f
     const val SearchPanelTopDp = 58f
     const val SearchPanelSideMarginDp = 20f
     const val SearchPanelCornerDp = 26f
@@ -820,7 +817,7 @@ object Tuning {
     const val WidgetSearchTopGapDp = 8f
 
     // ---------------------------------------------------------------- gestures & privacy (tier B6)
-    const val SwipeDownSearchThresholdDp = 56f
+    const val SwipeUpSearchThresholdDp = 56f
     const val DoubleTapTimeoutMs = 300L
     const val DoubleTapSlopDp = 36f
     const val HiddenAppsConfirmTitle = "Unlock Axyl"

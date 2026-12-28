@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.data.TemperatureUnit
 import dev.axyl.launcher.system.SystemStatus
+import dev.axyl.launcher.system.rememberSystemStatus
 import dev.axyl.launcher.ui.clock.ClockInteractions
 import dev.axyl.launcher.ui.clock.ClockStyleRegistry
 import dev.axyl.launcher.ui.clock.ClockTelemetry
@@ -35,7 +36,7 @@ import dev.axyl.launcher.weather.WeatherUiState
 /**
  * Home clock host. It reserves one fixed slot and reads time/clock preferences here, so a
  * minute tick or clock setting only invalidates this subtree. Style changes crossfade inside
- * the same slot; Favorites, the rail, the search button and the rest of Home stay put.
+ * the same slot; Favorites, the rail, the widget page and the rest of Home stay put.
  */
 @Composable
 fun ClockHost(
@@ -50,7 +51,6 @@ fun ClockHost(
     batteryPercent: Int? = null,
     nextAlarmMillis: Long? = null,
     weatherUnit: TemperatureUnit = TemperatureUnit.Celsius,
-    systemStatus: SystemStatus = SystemStatus(),
     columnMaxWidthDp: Float? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -63,6 +63,13 @@ fun ClockHost(
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
     val style = remember(preferences.styleId) { ClockStyleRegistry.resolve(preferences.styleId) }
+    // Poll system load/memory only while a telemetry-consuming clock style is active.
+    val systemStatus = if (style.usesSystemTelemetry) {
+        val status by rememberSystemStatus()
+        status
+    } else {
+        SystemStatus()
+    }
     val longPress = {
         if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         onOpenClockPicker()

@@ -6,7 +6,7 @@ transparent over the live wallpaper with edge-to-edge white system bars.
 
 Axyl implements the full five-step launcher plus the Tier A/B enhancements: universal
 search with a live calculator, app notification dots, app shortcut context menus, the
-Today sheet (alarm, weather, agenda), widget polish, double-tap-to-lock, swipe-down
+Today sheet (alarm, weather, agenda), widget polish, double-tap-to-lock, swipe-up
 search, hidden-app lock, icon shapes/tinted icons, and guarded work-profile support.
 
 ## Requirements
@@ -116,12 +116,16 @@ two-pane composition designed at `832 x 384 dp` rather than a shrunken portrait 
 which returns `1.0` on the reference landscape device so text and icons keep their 38–44 dp
 / 15–16 sp sizing.
 
-- **Home panes:** the primary pane holds the clock, date and Favorites (8 defaults become
-  two columns of four when height requires, or one column when all rows fit); the
-  secondary pane holds the glance cluster, media card, pinned-widgets tab and the 48 dp
-  Search button; the rail sits inside the trailing 48 dp strip. Everything is inset from
-  `WindowInsets.safeDrawing` so status/navigation bars and the cutout are respected in both
-  landscape rotations.
+- **Home panes:** the primary pane holds the compressed clock/date header and a fixed
+  two-column Favorites grid that scrolls vertically when items overflow (8 defaults become
+  two columns of four); the secondary pane holds the glance cluster, media card and
+  pinned-widgets tab; the rail sits inside the trailing 48 dp strip. Everything is inset
+  from `WindowInsets.safeDrawing` so status/navigation bars and the cutout are respected in
+  both landscape rotations.
+- **Favorites scrolling:** in portrait, Favorites scroll under the pinned clock/glance with
+  hard clipping at both edges, a soft top-only fade once scrolled and a scrollbar shown
+  only while dragging. In landscape the fixed two-column grid scrolls under the compressed
+  header; left-handed mode mirrors the columns and scrollbar side.
 - **Rail:** glyph centres span the safe landscape band, centred vertically with pitch
   capped at 19 dp and glyph size scaled from that pitch between 11 and 16.5 sp. The
   48 dp gesture-exclusion/touch strip matches the rail bounds, and left-handed mode mirrors
@@ -191,9 +195,10 @@ Percentage, Edit Favorites and Home Screen Settings.
 
 ### Tier A enhancements
 
-- **A1 Universal Search:** open search from the visible Search button near the clock/date,
-  by typing on a hardware keyboard while on Home, or by swiping down on empty Home
-  background. The overlay uses a dark scrim and rounded panel, auto-focuses the field,
+- **A1 Universal Search:** open search by swiping up on empty Home background or from
+  Favorites while the list is at the top, or by typing on a hardware keyboard while on
+  Home. There is no visible search capsule. The overlay uses a dark scrim and rounded
+  panel, auto-focuses the field,
   shows the keyboard, respects IME padding, and closes on Back, scrim tap or Cancel while
   resetting the query. Results are ranked and include:
   - visible apps (case/diacritic-insensitive label, package, word initials; prefix >
@@ -208,7 +213,8 @@ Percentage, Edit Favorites and Home Screen Settings.
   - a web fallback search (`Search the web for “<query>”`) via `Intent.ACTION_WEB_SEARCH`
     with browser fallback.
   Hidden apps are always excluded. Search is mutually exclusive with other overlays, and
-  swipe-down search never starts on favorites, the rail, list, widgets or overlays.
+  swipe-up search never starts on the rail, clock/glance, interactive widgets/media
+  controls or overlays; inside Favorites scrolling wins unless the list is at the top.
 - **A2 Notification dots:** optional `Show Notification Dots` badges favorite and list
   rows with active-notification counts (`99+` cap, in-memory only, never persisted or
   logged). Counts exclude group summaries and ongoing notifications, dedupe by key, and
@@ -248,7 +254,8 @@ Percentage, Edit Favorites and Home Screen Settings.
     gesture re-requests admin and toasts without crashing. Cancelling the admin prompt
     reverts the toggle; switching it off removes active admin best-effort. The gesture is
     ignored on clock/glance/favorites/rail/media/widget cards and overlays.
-  - **Swipe-down search** works from empty Home background beyond a gesture threshold.
+  - **Swipe-up search** works from empty Home background beyond a gesture threshold and
+    from Favorites only while the list is at the top. Swipe-down does nothing.
   - **Lock Hidden Apps** (default off) requires a secure device screen lock. Without one,
     toggling shows `Set a screen lock first` and stays off. When enabled, opening Hidden
     Apps shows a system device-credential confirmation (`Unlock Axyl` / `Authenticate to

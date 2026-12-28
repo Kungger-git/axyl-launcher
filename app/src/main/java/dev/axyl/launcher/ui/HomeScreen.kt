@@ -77,7 +77,6 @@ import dev.axyl.launcher.calendar.CalendarEvent
 import dev.axyl.launcher.data.IconShape
 import dev.axyl.launcher.data.LauncherSettings
 import dev.axyl.launcher.media.MediaUiState
-import dev.axyl.launcher.system.rememberSystemStatus
 import dev.axyl.launcher.ui.clock.clockContentColumnWidthDp
 import dev.axyl.launcher.ui.clock.clockSlot
 import dev.axyl.launcher.ui.press.LocalReducedMotion
@@ -204,7 +203,6 @@ fun HomeScreen(
         }
         val landscapeGeometry = if (metrics.landscape) metrics.landscapeGeometry else null
         val accent = Color(settings.accentColorArgb)
-        val systemStatus by rememberSystemStatus()
         val glanceVisible = settings.weatherEnabled ||
             (settings.batteryPercentageEnabled && batteryPercent != null) ||
             (settings.calendarShowEvents && calendarEvents.isNotEmpty())
@@ -644,16 +642,17 @@ fun HomeScreen(
                                         alpha = if (clockPickerOpen) 0f else 1f
                                     },
                             ) {
-                        // Empty-background gestures: vertical swipe-down opens search, double-tap
-                        // locks when Device Admin is enabled. Interactive children above swallow
-                        // or observe touches first, so these never fire from clock/glance/favorites/
-                        // rail/media/widget tab or overlays.
+                        // Empty-background gestures: upward swipe opens search, double-tap locks
+                        // when Device Admin is enabled. Favorites add their own swipe-up handling
+                        // when the list is at the top; interactive children above swallow or
+                        // observe touches first, so these never fire from clock/glance/rail/media/
+                        // widget tab or overlays.
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .pointerInput(canTypeToSearch, settings.doubleTapToLock, unit) {
                                     if (!canTypeToSearch) return@pointerInput
-                                    val thresholdPx = Tuning.SwipeDownSearchThresholdDp * unit
+                                    val thresholdPx = Tuning.SwipeUpSearchThresholdDp * unit
                                     val slopPx = Tuning.DoubleTapSlopDp * unit
                                     var lastTapUpTime = 0L
                                     var lastTapX = 0f
@@ -694,15 +693,19 @@ fun HomeScreen(
                                             val delta = change.position - change.previousPosition
                                             totalDy += delta.y
                                             totalDx += delta.x
-                                            if (!triggered && totalDy > thresholdPx &&
-                                                totalDy > kotlin.math.abs(totalDx) * 1.2f
+                                            if (!triggered && HomeGestureMath.isUpwardSwipe(
+                                                    totalDx = totalDx,
+                                                    totalDy = totalDy,
+                                                    thresholdPx = thresholdPx,
+                                                )
                                             ) {
                                                 triggered = true
                                                 moved = true
                                                 change.consume()
                                                 openSearch("")
-                                            } else if (!moved && totalDy > slopPx * 0.5f &&
-                                                totalDy > kotlin.math.abs(totalDx)
+                                            } else if (!moved &&
+                                                kotlin.math.abs(totalDy) > slopPx * 0.5f &&
+                                                kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx)
                                             ) {
                                                 moved = true
                                             } else if (!moved && kotlin.math.abs(totalDx) > slopPx) {
@@ -724,7 +727,6 @@ fun HomeScreen(
                             batteryPercent = batteryPercent,
                             nextAlarmMillis = nextAlarmMillis,
                             weatherUnit = settings.weatherUnit,
-                            systemStatus = systemStatus,
                             columnMaxWidthDp = portraitClockColumnCap,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -743,6 +745,7 @@ fun HomeScreen(
                             notificationCounts = notificationCounts,
                             accent = accent,
                             portraitTopDp = Tuning.FavoritesTopDp,
+                            onSwipeUpSearch = if (canTypeToSearch) ({ openSearch("") }) else null,
                         )
                         HomeGlance(
                             metrics = metrics,

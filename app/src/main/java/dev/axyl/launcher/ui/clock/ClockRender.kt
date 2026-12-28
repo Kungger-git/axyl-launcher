@@ -188,33 +188,25 @@ fun ClockTokens.dateAlignment(): TextAlign = when {
 }
 
 /**
- * Optical column width for non-Terminal styles. On Home portrait the column stops short of the
- * search + system capsule so left/right anchored styles never sit underneath it; landscape uses
- * its own pane and the picker previews keep the full cap.
+ * Optical column width for non-Terminal styles: capped at the design width (narrowed further
+ * when the portrait glance cluster shares the row) and never wider than the available viewport.
  */
 fun clockContentColumnWidthDp(
     viewport: ClockViewport,
     maxWidthDp: Float? = null,
 ): Float {
-    val homePortrait = !viewport.landscape && !viewport.isPreview
-    val designCap = if (homePortrait) {
-        val clearOfCapsule = viewport.windowWidthDp -
-            Tuning.ClockLeftDp -
-            Tuning.ClockSearchClearanceWidthDp -
-            Tuning.SearchButtonMarginDp -
-            8f
-        val base = min(Tuning.ClockContentMaxWidthDp, clearOfCapsule.coerceAtLeast(120f))
-        if (maxWidthDp != null) min(base, maxWidthDp) else base
+    val base = if (maxWidthDp != null) {
+        min(Tuning.ClockContentMaxWidthDp, maxWidthDp)
     } else {
         Tuning.ClockContentMaxWidthDp
     }
-    return min(designCap, viewport.widthDp).coerceAtLeast(1f)
+    return min(base, viewport.widthDp).coerceAtLeast(1f)
 }
 
 /**
  * Column origin within the clock slot. Home portrait anchors every alignment (including Center)
- * to the safe optical column so nothing can extend under the search + system capsule; landscape
- * and picker previews keep the original center/leading/trailing placement.
+ * to the same optical column (leading edge, or mirrored trailing edge); landscape and picker
+ * previews keep the original center/leading/trailing placement.
  */
 fun clockContentColumnLeftDp(
     viewport: ClockViewport,
@@ -239,7 +231,7 @@ fun clockContentColumnLeftDp(
 /**
  * Natural content + scrim wrapper used by every non-Terminal style. Content is fitted inside a
  * fixed optical column anchored to the shared left edge (or centered / mirrored to the trailing
- * edge), keeping clear of the search capsule at every font scale.
+ * edge) at every font scale.
  */
 @Composable
 fun ClockStyledContent(

@@ -168,6 +168,9 @@ interface ClockStyle {
     val subtitle: String
     val showInPicker: Boolean get() = true
 
+    /** True only for styles that read system load/memory telemetry from [ClockTokenInput]. */
+    val usesSystemTelemetry: Boolean get() = false
+
     fun tokens(input: ClockTokenInput): ClockTokens
 
     @Composable

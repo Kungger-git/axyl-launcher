@@ -260,12 +260,9 @@ class ClockSystemTest {
             mirrored = false,
         )
         val width = clockContentColumnWidthDp(home)
-        val capsuleLeft = Tuning.DesignWidthDp -
-            Tuning.SearchButtonMarginDp -
-            Tuning.ClockSearchClearanceWidthDp
-        assertTrue(Tuning.ClockLeftDp + width <= capsuleLeft - 7.9f)
-        assertEquals(187.4f, width, 0.01f)
-        // Center-aligned portrait styles share the safe column so a centered dial clears the capsule.
+        assertEquals(Tuning.ClockContentMaxWidthDp, width, 0.01f)
+        assertTrue(Tuning.ClockLeftDp + width <= home.windowWidthDp)
+        // Center-aligned portrait styles share the same optical column edge.
         val centeredLeft = clockContentColumnLeftDp(
             viewport = home,
             alignment = ClockAlignment.Center,
@@ -273,8 +270,6 @@ class ClockSystemTest {
             columnWidthDp = width,
         )
         assertEquals(Tuning.ClockLeftDp - home.slotLeftDp, centeredLeft, 0.001f)
-        assertEquals(Tuning.ClockLeftDp + width / 2f + 75f, 209.3f, 0.01f)
-        assertTrue(Tuning.ClockLeftDp + width / 2f + 75f <= capsuleLeft - 26.6f)
         // When the glance cluster is visible the column narrows so the dial still fits at 100%.
         val companionWidth = clockContentColumnWidthDp(home, Tuning.ClockColumnCapWithGlanceDp)
         assertEquals(150f, companionWidth, 0.001f)
@@ -442,7 +437,7 @@ class ClockSystemTest {
     }
 
     @Test
-    fun `slot width stays symmetric across phone sizes and non-terminal column clears search`() {
+    fun `slot width stays symmetric across phone sizes and optical column fits inside the slot`() {
         listOf(384f to 832f, 320f to 640f).forEach { (w, h) ->
             val scale = Tuning.layoutScale(w, h)
             val designW = w / scale
@@ -450,11 +445,17 @@ class ClockSystemTest {
             assertEquals(16f, slot.leftDp, 0.001f)
             assertEquals(designW - 16f, slot.leftDp + slot.widthDp, 0.001f)
             assertEquals(designW / 2f, slot.leftDp + slot.widthDp / 2f, 0.001f)
+            val column = clockContentColumnWidthDp(slot.viewport)
+            assertTrue(column <= slot.viewport.widthDp)
         }
-        // Optical column anchored left or centered never reaches the search button at x~304.
-        assertTrue(Tuning.ClockLeftDp + Tuning.ClockContentMaxWidthDp < 304f)
-        assertTrue((Tuning.DesignWidthDp - Tuning.ClockContentMaxWidthDp) / 2f + Tuning.ClockContentMaxWidthDp < 304f)
         assertTrue(Tuning.DesignWidthDp - Tuning.ClockLeftDp - Tuning.ClockContentMaxWidthDp > 0f)
+    }
+
+    @Test
+    fun `only the CLI readout requests live system telemetry`() {
+        val consuming = ClockStyleRegistry.visible.filter { it.usesSystemTelemetry }
+        assertEquals(listOf(ClockStyleIds.READOUT), consuming.map { it.id })
+        assertTrue(ClockStyleRegistry.legacy.none { it.usesSystemTelemetry })
     }
 
     @Test

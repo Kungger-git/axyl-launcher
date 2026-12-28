@@ -201,8 +201,8 @@ class LandscapeLayoutTest {
             assertTrue(firstTop >= g.primaryPane.top + Tuning.LandscapeFavoritesTopDp)
             assertTrue(grid.columns * grid.rowsPerColumn >= Tuning.DefaultFavoriteCount)
             assertTrue(grid.columns >= 2)
-            val lastBottom = LandscapeLayout.favoritesCellTopDp(grid.rowsPerColumn - 1, grid) + grid.rowPitchDp
-            assertTrue("favorites overflow $lastBottom", lastBottom <= g.safeBounds.bottom + 0.001f)
+            assertEquals(grid.rowsPerColumn * grid.rowPitchDp, grid.contentHeightDp, 0.001f)
+            assertTrue(grid.viewportHeightDp >= grid.rowPitchDp)
         }
         val defaultGrid = LandscapeLayout.favoritesGrid(
             count = Tuning.DefaultFavoriteCount,
@@ -269,11 +269,29 @@ class LandscapeLayoutTest {
     }
 
     @Test
-    fun `favorites grid collapses to one column when all rows fit`() {
+    fun `favorites grid keeps fixed two columns and scrolls taller content`() {
         val g = geo()
-        val grid = LandscapeLayout.favoritesGrid(count = 4, geometry = g, rowSpacingDp = 56.3f)
-        assertEquals(1, grid.columns)
-        assertEquals(4, grid.rowsPerColumn)
+        val four = LandscapeLayout.favoritesGrid(count = 4, geometry = g, rowSpacingDp = 56.3f)
+        assertEquals(2, four.columns)
+        assertEquals(2, four.rowsPerColumn)
+        assertEquals(four.rowsPerColumn * four.rowPitchDp, four.contentHeightDp, 0.001f)
+        assertTrue(four.viewportHeightDp > 0f)
+        assertTrue(four.contentHeightDp <= four.viewportHeightDp)
+
+        val twenty = LandscapeLayout.favoritesGrid(count = 20, geometry = g, rowSpacingDp = 56.3f)
+        assertEquals(2, twenty.columns)
+        assertEquals(10, twenty.rowsPerColumn)
+        assertEquals(10 * twenty.rowPitchDp, twenty.contentHeightDp, 0.001f)
+        assertTrue(twenty.contentHeightDp > twenty.viewportHeightDp)
+        assertEquals(
+            g.primaryPane.bottom - (g.primaryPane.top + Tuning.LandscapeFavoritesTopDp),
+            twenty.viewportHeightDp,
+            0.001f,
+        )
+
+        val single = LandscapeLayout.favoritesGrid(count = 1, geometry = g, rowSpacingDp = 56.3f)
+        assertEquals(1, single.columns)
+        assertEquals(1, single.rowsPerColumn)
     }
 
     @Test

@@ -73,11 +73,12 @@ class WeatherRepository(context: Context) {
         state = state.copy(loading = false, error = "Location permission needed")
     }
 
+    /** Stops in-flight work and hides the error while retaining the last snapshot in memory. */
     fun clear() {
         job?.cancel()
         job = null
         lastAttemptElapsedMs = 0L
-        state = WeatherUiState()
+        state = WeatherUiState(snapshot = state.snapshot)
     }
 }
 

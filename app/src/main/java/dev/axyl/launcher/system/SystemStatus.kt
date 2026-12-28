@@ -17,7 +17,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Lightweight live readings shared by the CLI readout, search capsule and previews. */
+/** Lightweight live readings used only by the CLI readout clock style. */
 @Immutable
 data class SystemStatus(
     val networkOnline: Boolean? = null,
@@ -25,7 +25,7 @@ data class SystemStatus(
     val memoryUsedPercent: Int? = null,
 )
 
-/** Pure parsing/formatting helpers so the status strip and capsule stay testable. */
+/** Pure parsing/formatting helpers so the status strip stays testable. */
 object SystemStatusMath {
     fun parseLoadAverage(raw: String?): Float? =
         raw?.trim()?.substringBefore(' ')?.toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f }

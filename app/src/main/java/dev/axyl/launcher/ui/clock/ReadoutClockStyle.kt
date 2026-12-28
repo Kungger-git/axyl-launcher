@@ -28,6 +28,7 @@ object ReadoutClockStyle : ClockStyle {
     override val id: String = ClockStyleIds.READOUT
     override val displayName: String = "CLI readout"
     override val subtitle: String = "Monospace clock + status strip"
+    override val usesSystemTelemetry: Boolean = true
 
     override fun tokens(input: ClockTokenInput): ClockTokens {
         val s = input.preferences.sizeScale

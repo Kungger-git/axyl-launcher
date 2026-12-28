@@ -67,18 +67,19 @@ test-only exception) and no rewrites/migrations.
 - `ui/SearchOverlay.kt` (512 lines) — universal search overlay.
 - `ui/LandscapeLayout.kt` — pure landscape insets/panes/rail/overlay/favorites geometry;
   `HomeStyle.kt` scaling/font/shadow; `SheetMath.kt`, `RailMath.kt` pure helpers.
-- `ui/` remaining — `ClockWidget.kt` clock host, `FavoritesList.kt`, `AppRow.kt`,
-  `GroupSection.kt`, `RailCanvas.kt`, `SystemSearchCapsule.kt`, `OverlayDialog.kt`,
-  `WidgetsPanel.kt`, `HomeActions.kt`, `Glyphs.kt`, `SheetGlyphs.kt`, `Step5Glyphs.kt`,
-  `TierGlyphs.kt`, `AxylFont.kt`, `AxylTheme.kt`.
+- `ui/` remaining — `ClockWidget.kt` clock host, `FavoritesList.kt` (scrolling portrait
+  list and fixed-two-column landscape grid), `HomeGestures.kt` (pure swipe/scroll math),
+  `AppRow.kt`, `GroupSection.kt`, `RailCanvas.kt`, `OverlayDialog.kt`, `WidgetsPanel.kt`,
+  `HomeActions.kt`, `Glyphs.kt`, `SheetGlyphs.kt`, `Step5Glyphs.kt`, `TierGlyphs.kt`,
+  `AxylFont.kt`, `AxylTheme.kt`.
 - `ui/clock/` — registry/model/render; `ClockStyleRegistry`, `ClockModel`, `ClockLayout`,
   `ClockRender`, and style files (Terminal, Stacked, Thin, Editorial, Word, Prompt,
   Analog, Kaiju, Orbital, Readout, Split, Legacy).
 - `ui/press/` — press-and-hold gesture, action model/controller, depth/motion, launch,
   glyphs, `PressDemoActivity.kt`.
-- `app/src/test/java/dev/axyl/launcher/` — 14 JVM suites for search/calculator,
+- `app/src/test/java/dev/axyl/launcher/` — 15 JVM suites for search/calculator,
   settings/backup, shortcuts, notifications, weather/alarm/calendar, icons/profiles,
-  landscape/rail/sheet/press/clock/telemetry.
+  landscape/rail/sheet/press/clock/telemetry and Home gestures/scroll math.
 - `app/src/main/res/`, `licenses/` — strings/theme/vectors/fonts and OFL licenses.
 
 ## Token rules and skills

@@ -3,7 +3,6 @@ package dev.axyl.launcher.ui
 import androidx.compose.runtime.Immutable
 import dev.axyl.launcher.Tuning
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -61,7 +60,7 @@ data class LandscapeGeometry(
     val railWidthDp: Float get() = railStrip.width
 }
 
-/** Favorites grid inside the primary landscape pane; 8 defaults become two columns of four. */
+/** Favorites grid inside the primary landscape pane; a fixed two-column scrolling stack. */
 @Immutable
 data class FavoritesGrid(
     val columns: Int,
@@ -70,6 +69,8 @@ data class FavoritesGrid(
     val rowPitchDp: Float,
     val labelMaxWidthDp: Float,
     val topDp: Float,
+    val viewportHeightDp: Float = 0f,
+    val contentHeightDp: Float = 0f,
 ) {
     fun columnFor(index: Int): Int = if (rowsPerColumn <= 0) 0 else index / rowsPerColumn
     fun rowFor(index: Int): Int = if (rowsPerColumn <= 0) 0 else index % rowsPerColumn
@@ -206,8 +207,9 @@ object LandscapeLayout {
             80f).coerceAtLeast(80f)
 
     /**
-     * Favorites grid: one column when the rows fit the safe pane height, otherwise enough
-     * columns (two for the default eight favorites on the 832x384 device) to stay on screen.
+     * Favorites grid: a fixed two-column stack under the compressed clock header. The default
+     * eight items form two columns of four; extra items scroll vertically instead of squeezing
+     * into additional columns.
      */
     fun favoritesGrid(
         count: Int,
@@ -220,10 +222,8 @@ object LandscapeLayout {
         val pane = geometry.primaryPane
         val pitch = max(Tuning.LandscapeMinTouchDp, rowSpacingDp)
         val top = pane.top + topOffsetDp
-        val usableHeight = (pane.bottom - top).coerceAtLeast(pitch)
-        val maxRows = floor(usableHeight / pitch).toInt().coerceAtLeast(1)
         val safeCount = count.coerceAtLeast(0)
-        val columns = if (safeCount <= maxRows) 1 else ceil(safeCount.toFloat() / maxRows).toInt().coerceAtLeast(1)
+        val columns = if (safeCount <= 1) 1 else Tuning.LandscapeFavoritesColumns
         val rowsPerColumn = if (safeCount == 0) 0 else ceil(safeCount.toFloat() / columns).toInt()
         val width = (pane.width - columnGapDp * (columns - 1)).coerceAtLeast(0f) / columns
         val labelWidth = (
@@ -239,6 +239,8 @@ object LandscapeLayout {
             rowPitchDp = pitch,
             labelMaxWidthDp = labelWidth,
             topDp = top,
+            viewportHeightDp = (pane.bottom - top).coerceAtLeast(0f),
+            contentHeightDp = rowsPerColumn * pitch,
         )
     }
 
