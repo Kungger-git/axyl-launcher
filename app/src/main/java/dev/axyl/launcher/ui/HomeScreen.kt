@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,10 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -68,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
@@ -227,6 +233,7 @@ fun HomeScreen(
         }
         val unit = density.density * metrics.scale // pixels per design dp
         val screenHeightPx = constraints.maxHeight.toFloat()
+        val screenWidthPx = constraints.maxWidth.toFloat()
         val stripWidthDp = if (metrics.landscape) {
             Tuning.RailTouchWidthDp
         } else {
@@ -268,11 +275,24 @@ fun HomeScreen(
         val settleDirection = remember { mutableIntStateOf(1) }
         val pressJob = remember { JobSlot() }
 
-        // Settings sheet, widgets panel and app context menu state.
+        // Horizontal pager: Home and the widget page beside it stay composed together so hosted
+        // AppWidgetHostViews are not recreated while swiping. State survives live rotation.
+        val pagerState = remember { HomePagerState() }
+        val widgetPageScroll = rememberScrollState()
+        val pagerExclusions = remember { WidgetPageExclusions() }
+        val pagerOrigin = remember { WindowOriginHolder() }
+        val hasWidgets = pinnedWidgets.isNotEmpty()
+        val pagerAtHome by remember(pagerState) {
+            derivedStateOf {
+                pagerState.page == HomePagerMath.HOME && !pagerState.dragging &&
+                    pagerState.progress <= 0.001f
+            }
+        }
+
+        // Settings sheet and app context menu state.
         val pressController = remember { PressSheetController() }
         val reducedMotion = rememberReducedMotion()
         var sheetOpen by remember { mutableStateOf(false) }
-        var widgetsOpen by remember { mutableStateOf(false) }
         var sheetStartPage by remember { mutableStateOf(SheetPage.Main) }
         var folderEditorId by remember { mutableStateOf<String?>(null) }
         var menuApp by remember { mutableStateOf<AppEntry?>(null) }
@@ -426,7 +446,6 @@ fun HomeScreen(
         fun openSearch(initial: String) {
             if (pressController.open || pressController.session != null) pressController.dismiss()
             sheetOpen = false
-            widgetsOpen = false
             menuApp = null
             todayOpen = false
             openFolderId = null
@@ -443,7 +462,6 @@ fun HomeScreen(
             if (searchOpen) return
             if (pressController.open) pressController.dismiss()
             sheetOpen = false
-            widgetsOpen = false
             menuApp = null
             openFolderId = null
             folderPicker = null
@@ -490,6 +508,8 @@ fun HomeScreen(
             val bounded = index.coerceIn(0, entries.lastIndex)
             val old = selectedIndex.intValue
             val targetHome = bounded == 0
+            // Any rail selection returns the pager to Home; the widget page belongs to Home only.
+            pagerState.snapHome()
             if (bounded == old && homeShown.value == targetHome) return
             if (haptic && bounded != old) tick()
             if (bounded != old) {
@@ -526,7 +546,7 @@ fun HomeScreen(
             if (resetSignal > 0) {
                 pressController.dismiss()
                 if (sheetOpen) sheetOpen = false
-                widgetsOpen = false
+                pagerState.snapHome()
                 menuApp = null
                 searchOpen = false
                 todayOpen = false
@@ -555,13 +575,31 @@ fun HomeScreen(
             }
         }
 
+        LaunchedEffect(hasWidgets) {
+            if (!hasWidgets) pagerState.snapHome()
+        }
+
+        val overlaysClosed = !sheetOpen && menuApp == null && !searchOpen && !todayOpen &&
+            !pressController.open && openFolderId == null && folderPicker == null &&
+            newFolder == null && renameFolderId == null && removeFolderId == null
+
         BackHandler(
-            enabled = !homeShown.value && !sheetOpen && !widgetsOpen && menuApp == null &&
-                !searchOpen && !todayOpen && !pressController.open && openFolderId == null &&
-                folderPicker == null && newFolder == null && renameFolderId == null &&
-                removeFolderId == null,
+            enabled = !homeShown.value && overlaysClosed,
         ) {
             selectRail(0, haptic = false)
+        }
+
+        // On the widget page, Back returns to Home before the Home button or rail does.
+        BackHandler(
+            enabled = homeShown.value && selectedIndex.intValue == 0 && !pagerAtHome &&
+                overlaysClosed,
+        ) {
+            settleHomePager(
+                state = pagerState,
+                targetPage = HomePagerMath.HOME,
+                reducedMotion = reducedMotion,
+                scope = scope,
+            )
         }
 
         // Sheet close request; an open detail page is popped by WidgetSheet's own handler first.
@@ -572,14 +610,6 @@ fun HomeScreen(
             sheetOpen = false
         }
 
-        // Widgets panel sits above Home and closes on Back before Home navigation changes.
-        BackHandler(
-            enabled = widgetsOpen && !sheetOpen && menuApp == null && !searchOpen && !todayOpen &&
-                !pressController.open,
-        ) {
-            widgetsOpen = false
-        }
-
         val openSheetFromLauncher = {
             sheetStartPage = SheetPage.HomeSettings
             todayOpen = false
@@ -587,8 +617,8 @@ fun HomeScreen(
             sheetOpen = true
         }
 
-        val canTypeToSearch = homeShown.value && selectedIndex.intValue == 0 &&
-            !sheetOpen && !widgetsOpen && menuApp == null && !searchOpen && !todayOpen &&
+        val canTypeToSearch = homeShown.value && selectedIndex.intValue == 0 && pagerAtHome &&
+            !sheetOpen && menuApp == null && !searchOpen && !todayOpen &&
             !pressController.open && pressController.session == null && openFolderId == null &&
             folderPicker == null && newFolder == null && renameFolderId == null &&
             removeFolderId == null
@@ -633,20 +663,59 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (home) {
+                            val pageWidthPx = screenWidthPx
+                            val pagerGestures = rememberHomePagerGestures(
+                                enabled = hasWidgets,
+                                state = pagerState,
+                                pageWidthPx = pageWidthPx,
+                                mirrored = metrics.mirrored,
+                                reducedMotion = reducedMotion,
+                                exclusions = pagerExclusions,
+                                origin = pagerOrigin,
+                                onLongPressBackground = {
+                                    sheetStartPage = SheetPage.MoveWidget
+                                    menuApp = null
+                                    searchOpen = false
+                                    todayOpen = false
+                                    openFolderId = null
+                                    sheetOpen = true
+                                },
+                                scope = scope,
+                            )
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer {
-                                        // Clock picker previews sit over the real wallpaper; hide
-                                        // Home's foreground so icons never show through previews.
-                                        alpha = if (clockPickerOpen) 0f else 1f
-                                    },
+                                    .clipToBounds()
+                                    .onGloballyPositioned {
+                                        pagerOrigin.value = it.boundsInWindow().topLeft
+                                    }
+                                    .then(pagerGestures),
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .offset {
+                                            IntOffset(
+                                                x = HomePagerMath.pageOffsetPx(
+                                                    page = HomePagerMath.HOME,
+                                                    progress = pagerState.progress,
+                                                    pageWidthPx = pageWidthPx,
+                                                    mirrored = metrics.mirrored,
+                                                ).roundToInt(),
+                                                y = 0,
+                                            )
+                                        }
+                                        .graphicsLayer {
+                                            // Clock picker previews sit over the real wallpaper; hide
+                                            // Home's foreground so icons never show through previews.
+                                            alpha = if (clockPickerOpen) 0f else 1f
+                                        },
+                                ) {
                         // Empty-background gestures: upward swipe opens search, double-tap locks
                         // when Device Admin is enabled. Favorites add their own swipe-up handling
                         // when the list is at the top; interactive children above swallow or
-                        // observe touches first, so these never fire from clock/glance/rail/media/
-                        // widget tab or overlays.
+                        // observe touches first, so these never fire from clock/glance/rail/media
+                        // or overlays.
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -789,19 +858,66 @@ fun HomeScreen(
                                             while (true) awaitPointerEvent()
                                         }
                                     }
-                                    .then(mediaModifier),
+                                    .then(mediaModifier)
+                                    .trackMediaCardExclusion(pagerExclusions),
                             )
                         }
-                        if (pinnedWidgets.isNotEmpty()) {
-                            WidgetsTab(
-                                metrics = metrics,
-                                onOpen = {
-                                    searchOpen = false
-                                    todayOpen = false
-                                    widgetsOpen = true
-                                },
-                            )
-                        }
+                                }
+                                if (hasWidgets) {
+                                    WidgetPage(
+                                        metrics = metrics,
+                                        pinnedWidgets = pinnedWidgets,
+                                        widgetHost = widgetHost,
+                                        refreshRevision = widgetRevision,
+                                        exclusions = pagerExclusions,
+                                        scrollState = widgetPageScroll,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .offset {
+                                                IntOffset(
+                                                    x = HomePagerMath.pageOffsetPx(
+                                                        page = HomePagerMath.WIDGETS,
+                                                        progress = pagerState.progress,
+                                                        pageWidthPx = pageWidthPx,
+                                                        mirrored = metrics.mirrored,
+                                                    ).roundToInt(),
+                                                    y = 0,
+                                                )
+                                            },
+                                    )
+                                }
+                                if (hasWidgets) {
+                                    val activePage = if (pagerState.dragging) {
+                                        if (pagerState.progress >= 0.5f) {
+                                            HomePagerMath.WIDGETS
+                                        } else {
+                                            HomePagerMath.HOME
+                                        }
+                                    } else {
+                                        pagerState.page
+                                    }
+                                    WidgetPageIndicator(
+                                        metrics = metrics,
+                                        accent = accent,
+                                        activePage = activePage,
+                                        mirrored = metrics.mirrored,
+                                        visible = HomePagerMath.indicatorVisible(
+                                            dragging = pagerState.dragging,
+                                            page = pagerState.page,
+                                            progress = pagerState.progress,
+                                        ),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(
+                                                bottom = metrics.dp(
+                                                    WidgetPageLayout.indicatorBottomDp(
+                                                        metrics.insets,
+                                                        metrics.scale,
+                                                    ),
+                                                ),
+                                            ),
+                                    )
+                                }
                             }
                         } else if (activeSection != null) {
                             GroupSection(
@@ -1069,17 +1185,6 @@ fun HomeScreen(
                                 }
                             }
                             .focusable(),
-                    )
-                }
-
-                if (widgetsOpen) {
-                    WidgetsPanel(
-                        metrics = metrics,
-                        pinnedWidgets = pinnedWidgets,
-                        widgetHost = widgetHost,
-                        onClose = { widgetsOpen = false },
-                        modifier = Modifier.fillMaxSize(),
-                        refreshRevision = widgetRevision,
                     )
                 }
 

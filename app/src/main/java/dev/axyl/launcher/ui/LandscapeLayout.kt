@@ -299,14 +299,6 @@ object LandscapeLayout {
             bottomMarginDp = Tuning.LandscapeTodayBottomPaddingDp,
         )
 
-    fun widgetsPanelBounds(geometry: LandscapeGeometry): BoundsDp =
-        overlayBounds(
-            geometry.safeBounds,
-            Tuning.LandscapeWidgetsPanelMaxWidthDp,
-            topMarginDp = Tuning.LandscapeWidgetsPanelTopPaddingDp,
-            bottomMarginDp = Tuning.LandscapeWidgetsPanelBottomPaddingDp,
-        )
-
     fun contextMenuBounds(geometry: LandscapeGeometry): BoundsDp =
         overlayBounds(
             geometry.safeBounds,
@@ -339,18 +331,6 @@ object LandscapeLayout {
             right = pane.right,
             bottom = bottom,
         )
-    }
-
-    fun widgetsTabBounds(geometry: LandscapeGeometry): BoundsDp {
-        val pane = geometry.secondaryPane
-        val range = Tuning.LandscapeMinTouchDp
-        val left = if (geometry.mirrored) {
-            pane.right - Tuning.LandscapePanePaddingDp - range
-        } else {
-            pane.left + Tuning.LandscapePanePaddingDp
-        }
-        val top = min(pane.top + 120f, pane.bottom - range - 12f).coerceAtLeast(pane.top)
-        return BoundsDp(left, top, left + range, top + range)
     }
 
     fun clockBounds(geometry: LandscapeGeometry, showDate: Boolean): BoundsDp {

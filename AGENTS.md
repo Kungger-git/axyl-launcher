@@ -69,7 +69,7 @@ test-only exception) and no rewrites/migrations.
   `HomeStyle.kt` scaling/font/shadow; `SheetMath.kt`, `RailMath.kt` pure helpers.
 - `ui/` remaining — `ClockWidget.kt` clock host, `FavoritesList.kt` (scrolling portrait
   list and fixed-two-column landscape grid), `HomeGestures.kt` (pure swipe/scroll math),
-  `AppRow.kt`, `GroupSection.kt`, `RailCanvas.kt`, `OverlayDialog.kt`, `WidgetsPanel.kt`,
+  `AppRow.kt`, `GroupSection.kt`, `RailCanvas.kt`, `OverlayDialog.kt`, `WidgetPage.kt`,
   `HomeActions.kt`, `Glyphs.kt`, `SheetGlyphs.kt`, `Step5Glyphs.kt`, `TierGlyphs.kt`,
   `AxylFont.kt`, `AxylTheme.kt`.
 - `ui/clock/` — registry/model/render; `ClockStyleRegistry`, `ClockModel`, `ClockLayout`,

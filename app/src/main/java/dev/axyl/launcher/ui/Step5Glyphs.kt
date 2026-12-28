@@ -108,40 +108,6 @@ fun ChevronDownGlyph(modifier: Modifier = Modifier, color: Color = Tuning.TextPr
     }
 }
 
-@Composable
-fun WidgetsTabGlyph(modifier: Modifier = Modifier, color: Color = Tuning.TextPrimary) {
-    Canvas(modifier) {
-        val u = size.minDimension / 24f
-        val stroke = step5Stroke(Tuning.SheetIconGridStroke)
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(4f * u, 4f * u),
-            size = Size(7f * u, 7f * u),
-            cornerRadius = CornerRadius(1.6f * u, 1.6f * u),
-            style = stroke,
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(13f * u, 4f * u),
-            size = Size(7f * u, 7f * u),
-            cornerRadius = CornerRadius(1.6f * u, 1.6f * u),
-            style = stroke,
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(4f * u, 13f * u),
-            size = Size(7f * u, 7f * u),
-            cornerRadius = CornerRadius(1.6f * u, 1.6f * u),
-            style = stroke,
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(13f * u, 13f * u),
-            size = Size(7f * u, 7f * u),
-            cornerRadius = CornerRadius(1.6f * u, 1.6f * u),
-            style = stroke,
-        )
-    }
-}
+
 
 private fun stroke5(unit: Float): Float = Tuning.SheetIconGridStroke * unit

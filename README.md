@@ -68,7 +68,7 @@ Amber, Green, Coral, Ice).
 | Token | Value | Used for |
 | --- | --- | --- |
 | `bg` | `#0A0A0A` | Wallpaper-transparent base, sheet/scrim/panel background, launcher icon field |
-| `bg_panel` | `#141414` | Sheet cards, media card, Widgets tab |
+| `bg_panel` | `#141414` | Sheet cards, media card, widget page indicator |
 | `bg_elem` | `#1E1E1E` | Idle chips, buttons, controls |
 | `overlay` | `#4E4E4E` | Switch off-track, unselected swatch borders |
 | `border` | `#2A2A2A` | Slider track, dividers |
@@ -118,10 +118,11 @@ which returns `1.0` on the reference landscape device so text and icons keep the
 
 - **Home panes:** the primary pane holds the compressed clock/date header and a fixed
   two-column Favorites grid that scrolls vertically when items overflow (8 defaults become
-  two columns of four); the secondary pane holds the glance cluster, media card and
-  pinned-widgets tab; the rail sits inside the trailing 48 dp strip. Everything is inset
-  from `WindowInsets.safeDrawing` so status/navigation bars and the cutout are respected in
-  both landscape rotations.
+  two columns of four); the secondary pane holds the glance cluster and media card; the
+  rail sits inside the trailing 48 dp strip. When widgets are pinned, the separate widget
+  page opens as a full-screen horizontal page beside Home in landscape too. Everything is
+  inset from `WindowInsets.safeDrawing` so status/navigation bars and the cutout are
+  respected in both landscape rotations.
 - **Favorites scrolling:** in portrait, Favorites scroll under the pinned clock/glance with
   hard clipping at both edges, a soft top-only fade once scrolled and a scrollbar shown
   only while dragging. In landscape the fixed two-column grid scrolls under the compressed
@@ -134,15 +135,17 @@ which returns `1.0` on the reference landscape device so text and icons keep the
   with the same fixed header top for every section (no 800 dp portrait bottom clamp).
   Launcher rows are capped at 460 dp so "Recently Installed", "Home Screen Settings" and
   expanded recent apps are never truncated and scroll inside the safe bounds.
-- **Overlays and pages:** the Widget sheet, Search, Today, pinned-widgets panel and app
-  context menu are centered, width-capped surfaces (560–620 dp; context menu 368 dp)
-  within safe insets. Search stays compact above the IME; Today and the main Widget sheet
-  / Home Screen Settings pages use two-column layouts where helpful. Every interactive
-  target in landscape — sheet rows/switches, chips, sliders, swatches, editor buttons,
-  context-menu rows/buttons, media controls, widget tab and rail strip — is at least 48 dp.
+- **Overlays and pages:** the Widget sheet, Search, Today and app context menu are
+  centered, width-capped surfaces (560–620 dp; context menu 368 dp) within safe insets.
+  Search stays compact above the IME; Today and the main Widget sheet / Home Screen
+  Settings pages use two-column layouts where helpful. The widget page is a chrome-free
+  full-screen stack inset against safe bounds. Every interactive target in landscape —
+  sheet rows/switches, chips, sliders, swatches, editor buttons, context-menu
+  rows/buttons, media controls and rail strip — is at least 48 dp.
 - **State across rotation:** the single `Activity` declares `configChanges` for
   orientation/screen size, and Compose state for the selected rail section, open
-  sheet/page, overlay, scroll positions and left-handed setting survives live rotation.
+  sheet/page, overlay, widget page position, scroll positions and left-handed setting
+  survives live rotation.
   Pure geometry lives in `ui/LandscapeLayout.kt` and is covered by
   `LandscapeLayoutTest` (scale, panes, insets in both rotations, rail span/pitch/font,
   section bounds, Launcher width, favorites grid, overlay caps, 48 dp targets and
@@ -150,10 +153,11 @@ which returns `1.0` on the reference landscape device so text and icons keep the
 
 ### Widget sheet and Home Screen Settings (Step 3–4)
 
-Long-pressing the clock, or tapping the launcher-section settings row, opens the draggable
-settings sheet with a synced scrim. The main page has Clock Style, Calendar, Weather,
-Add Custom Widget, Move Widget, Show Media Player, Show Notification Dots, Show Battery
-Percentage, Edit Favorites and Home Screen Settings.
+Long-pressing the clock opens the Clock Style picker; the launcher-section settings row
+(or an app's Home Screen Settings press action) opens the draggable settings sheet with a
+synced scrim. Home Screen Settings has a Widgets row that opens the widget sheet pages:
+Clock Style, Calendar, Weather, Add Custom Widget, Move Widget, Show Media Player, Show
+Notification Dots, Show Battery Percentage, Edit Home and Home Screen Settings.
 
 - **Clock Style:** Classic, Bold, Light and Wide presets; System / 12-hour / 24-hour time
   format (System follows the device setting; both formats omit AM/PM).
@@ -174,12 +178,16 @@ Percentage, Edit Favorites and Home Screen Settings.
 
 - **Widgets:** Add Custom Widget lists every installed provider with a search field that
   filters by label, package and size (`WIDGET PROVIDERS (n of total)`, with a
-  `No matching widgets` empty state). Pinned widgets render in a single `AppWidgetHost`;
-  small/square providers use a centered 160×160 dp slot, wider ones a full-width slot
-  clamped to 76–280 dp. Move Widget supports drag-reorder and removal; the Widgets tab
-  appears only when at least one widget is pinned. Configure buttons launch a widget's
-  configuration activity and refresh the host view on `RESULT_OK` without changing ID,
-  order or binding.
+  `No matching widgets` empty state). Pinned widgets render in a single `AppWidgetHost`
+  on a chrome-free vertical-scrolling widget page beside Home, composed only when at
+  least one widget is pinned: swipe right from Home normally (left in left-handed mode)
+  to reveal it, swipe back or press Back/Home to return. Small/square providers use a
+  centered 160×160 dp slot, wider ones a full-width slot clamped to 76–280 dp. A
+  two-dot Ember indicator appears while swiping and on the widget page and fades on Home.
+  Long-pressing empty widget-page background opens Move Widget; horizontal swipes do not
+  start from the rail, media card or hosted widgets. Move Widget supports drag-reorder
+  and removal. Configure buttons launch a widget's configuration activity and refresh the
+  host view on `RESULT_OK` without changing ID, order or binding.
 - **Calendar:** Show upcoming events shows a two-line glance on Home, with an optional
   date under the clock. `READ_CALENDAR` is requested only when you explicitly switch
   events on or tap Allow Calendar in Today/Calendar, never at launch. Events for the
@@ -350,7 +358,7 @@ app/src/main/java/dev/axyl/launcher/
   ui/SearchOverlay.kt      universal search overlay
   ui/TodaySheet.kt         Today sheet (alarm/weather/agenda)
   ui/WidgetSheet.kt        draggable settings sheet and page routing
-  ui/WidgetsPanel.kt       pinned widgets panel and host views
+  ui/WidgetPage.kt         swipeable widget page, hosted views and page indicator
   ui/Step5Pages.kt         Calendar, Add/Move Widget pages
   ui/CustomizationPages.kt Clock Style, Favorites editor, Home Screen Settings, Icon Pack, Icon Shape, Hidden Apps
   ui/LandscapeLayout.kt    pure safe-inset/two-pane/rail/overlay/favorites landscape geometry

@@ -447,6 +447,7 @@ fun WidgetSheet(
                             actions.onRequestHiddenAppsAccess { openPage(SheetPage.HiddenApps) }
                         },
                         onOpenIconShape = { openPage(SheetPage.IconShape) },
+                        onOpenWidgets = { openPage(SheetPage.Main) },
                     )
                     SheetPage.IconShape -> IconShapePage(
                         metrics = metrics,

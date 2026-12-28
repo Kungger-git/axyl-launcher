@@ -132,21 +132,17 @@ object Tuning {
     const val LandscapeLauncherRowMaxWidthDp = 460f
     const val LandscapeGlanceTopDp = 10f
     const val LandscapeMediaCardBottomPaddingDp = 12f
-    const val LandscapeWidgetsTabSizeDp = 48f
 
     // Centered, capped-width overlays in landscape.
     const val LandscapeOverlaySideMarginDp = 24f
     const val LandscapeSheetMaxWidthDp = 640f
     const val LandscapeSearchMaxWidthDp = 560f
     const val LandscapeTodayMaxWidthDp = 620f
-    const val LandscapeWidgetsPanelMaxWidthDp = 600f
     const val LandscapeContextMenuMaxWidthDp = 368f
     const val LandscapeSearchTopPaddingDp = 4f
     const val LandscapeSearchBottomGapDp = 4f
     const val LandscapeTodayTopPaddingDp = 8f
     const val LandscapeTodayBottomPaddingDp = 8f
-    const val LandscapeWidgetsPanelTopPaddingDp = 12f
-    const val LandscapeWidgetsPanelBottomPaddingDp = 12f
     const val LandscapeSettingsTwoColumnMinWidthDp = 520f
     const val LandscapeSheetHeaderHeightDp = 64f
     const val LandscapeSheetTitleTopDp = 17f
@@ -420,6 +416,11 @@ object Tuning {
     const val DurationSectionSettleMs = 100
     const val SectionSettleOffsetDp = 10f
     const val SectionSettleStartAlpha = 0.4f
+    const val DurationWidgetPageSettleMs = 220
+    const val WidgetPageSettleThreshold = 0.35f
+    const val WidgetPageFlingPagesPerSec = 1.2f
+    const val WidgetPageDragDominance = 1.25f
+    const val WidgetIndicatorFadeMs = 180
     const val DurationSheetOpenMs = 380
     const val DurationSheetCloseMs = 220
     const val DurationSheetSettleMs = 220
@@ -435,6 +436,7 @@ object Tuning {
     val WaveFlattenEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     // Decelerate: fast start, gentle rest at the final section position.
     val SectionSettleEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+    val WidgetPageSettleEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     // Strong deceleration with no overshoot; close and settle decelerate into place.
     val SheetOpenEasing = CubicBezierEasing(0.12f, 1f, 0.24f, 1f)
     val SheetCloseEasing = CubicBezierEasing(0.25f, 0.85f, 0.25f, 1f)
@@ -689,26 +691,20 @@ object Tuning {
 
     // ---------------------------------------------------------------- custom widgets (step 5)
     const val WidgetHostId = 1026
-    const val WidgetsPanelTopDp = 46f
-    const val WidgetsPanelBottomDp = 38f
-    const val WidgetsPanelHorizontalDp = 22f
-    const val WidgetsPanelCornerDp = 26f
-    const val WidgetsPanelPaddingDp = 16f
-    const val WidgetsPanelItemGapDp = 12f
-    const val WidgetsHeaderTitleFontSizeSp = 21f
-    const val WidgetsHeaderTitleLineHeightSp = 27f
-    const val WidgetsHeaderButtonHeightDp = 36f
-    const val WidgetsHeaderButtonPaddingDp = 14f
-    const val WidgetsHeaderButtonCornerDp = 10f
-    const val WidgetsEmptyTitleFontSizeSp = 18f
-    const val WidgetsEmptyTitleLineHeightSp = 24f
-    const val WidgetsEmptyBodyFontSizeSp = 14f
-    const val WidgetsEmptyBodyLineHeightSp = 20f
-    const val WidgetsTabWidthDp = 34f
-    const val WidgetsTabHeightDp = 46f
-    const val WidgetsTabTopDp = 548f
-    const val WidgetsTabCornerDp = 13f
-    const val WidgetsTabGlyphDp = 19f
+    // Chrome-free widget page: full-screen scroll stack beside Home, inset against safe bounds.
+    const val WidgetPageTopDp = 46f
+    const val WidgetPageBottomDp = 38f
+    const val WidgetPageHorizontalDp = 22f
+    const val WidgetPageItemGapDp = 12f
+    const val WidgetSlotCornerDp = 16f
+    const val WidgetPlaceholderPaddingDp = 16f
+    const val WidgetIndicatorBottomDp = 10f
+    const val WidgetIndicatorPaddingHorizontalDp = 8f
+    const val WidgetIndicatorPaddingVerticalDp = 5f
+    const val WidgetIndicatorDotDp = 6f
+    const val WidgetIndicatorDotGapDp = 8f
+    val WidgetIndicatorBackground = EmberPalette.BgPanel.copy(alpha = 0.78f)
+    val WidgetIndicatorInactive = EmberPalette.Fg.copy(alpha = 0.34f)
     const val WidgetMinHostHeightDp = 76
     const val WidgetMaxHostHeightDp = 280
     const val WidgetRowMinHeightDp = 58f
@@ -722,8 +718,6 @@ object Tuning {
     const val WidgetCellSizeDp = 70
     const val WidgetCellStepDp = 30
     const val WidgetSheetButtonHeightDp = 44f
-    val WidgetPanelBackground = EmberPalette.Bg
-    val WidgetsTabBackground = EmberPalette.BgPanel.copy(alpha = 0.86f)
     val WidgetActionBackground = EmberPalette.Fg.copy(alpha = 0.12f)
 
     // ---------------------------------------------------------------- universal search (tier A1)

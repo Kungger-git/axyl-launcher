@@ -91,8 +91,6 @@ class LandscapeLayoutTest {
             assertTrue(m.touchSizeDp(Tuning.FavoriteEditorAddRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
             assertTrue(m.touchSizeDp(Tuning.FavoriteEditorRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
             assertTrue(m.touchSizeDp(Tuning.SheetStyleRowHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
-            assertTrue(m.touchSizeDp(Tuning.WidgetsTabWidthDp) * scale >= Tuning.MinTouchDp - 0.001f)
-            assertTrue(m.touchSizeDp(Tuning.WidgetsTabHeightDp) * scale >= Tuning.MinTouchDp - 0.001f)
         }
     }
 
@@ -317,11 +315,6 @@ class LandscapeLayoutTest {
         assertEquals(safe.top + Tuning.LandscapeTodayTopPaddingDp, today.top, 0.001f)
         assertEquals(safe.bottom - Tuning.LandscapeTodayBottomPaddingDp, today.bottom, 0.001f)
 
-        val panel = LandscapeLayout.widgetsPanelBounds(g)
-        assertEquals(600f, panel.width, 0.001f)
-        assertEquals(safe.top + Tuning.LandscapeWidgetsPanelTopPaddingDp, panel.top, 0.001f)
-        assertEquals(safe.bottom - Tuning.LandscapeWidgetsPanelBottomPaddingDp, panel.bottom, 0.001f)
-
         val menu = LandscapeLayout.contextMenuBounds(g)
         assertEquals(368f, menu.width, 0.001f)
         assertTrue(menu.left >= safe.left && menu.right <= safe.right)
@@ -357,13 +350,6 @@ class LandscapeLayoutTest {
         assertEquals(g.secondaryPane.right, media.right, 0.001f)
         assertEquals(g.secondaryPane.bottom - Tuning.LandscapeMediaCardBottomPaddingDp, media.bottom, 0.001f)
         assertTrue(media.top >= g.secondaryPane.top)
-
-        val tab = LandscapeLayout.widgetsTabBounds(g)
-        assertEquals(48f, tab.width, 0.001f)
-        assertEquals(48f, tab.height, 0.001f)
-        assertTrue(tab.left >= g.secondaryPane.left && tab.right <= g.secondaryPane.right)
-        assertTrue(tab.top >= g.secondaryPane.top)
-        assertTrue(tab.bottom <= media.top + 0.001f)
     }
 
     @Test

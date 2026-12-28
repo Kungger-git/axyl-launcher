@@ -381,7 +381,7 @@ internal fun AddWidgetPage(
             .padding(horizontal = metrics.dp(Tuning.SheetSideMarginDp)),
     ) {
         SettingsNote(
-            "Choose a widget provider. Axyl requests system approval if needed and pins the widget to the Widgets panel on Home.",
+            "Choose a widget provider. Axyl requests system approval if needed and pins the widget to the widget page beside Home.",
             metrics,
         )
         Spacer(Modifier.height(metrics.dp(Tuning.WidgetSearchTopGapDp)))
@@ -557,7 +557,7 @@ internal fun MoveWidgetPage(
         if (pinnedWidgets.isEmpty()) {
             SettingsEmptyCard(
                 title = "No pinned widgets",
-                body = "Open Add Custom Widget to pin a provider. Pinned widgets appear in the Widgets panel on Home.",
+                body = "Open Add Custom Widget to pin a provider. Pinned widgets appear on the widget page beside Home.",
                 metrics = metrics,
             )
         } else {

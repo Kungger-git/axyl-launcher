@@ -40,7 +40,7 @@ data class PinnedWidgetInfo(
         get() = available && WidgetSizing.isCompact(minWidthDp, minHeightDp)
 }
 
-/** Pure widget slot sizing rules shared by the Widgets panel and Move Widget page. */
+/** Pure widget slot sizing rules shared by the widget page and Move Widget page. */
 object WidgetSizing {
     fun isCompact(minWidthDp: Int, minHeightDp: Int): Boolean =
         minWidthDp <= Tuning.WidgetCompactMinThresholdDp &&

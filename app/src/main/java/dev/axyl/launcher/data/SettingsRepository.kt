@@ -43,7 +43,7 @@ data class LauncherSettings(
     val waveWidthDp: Float = Tuning.WaveSigmaDp,
     val hapticsEnabled: Boolean = true,
     val leftHanded: Boolean = false,
-    // Step 5: AppWidgetHost ids pinned to Axyl's Widgets panel (device-local, never imported).
+    // Step 5: AppWidgetHost ids pinned to Axyl's widget page (device-local, never imported).
     val pinnedWidgetIds: List<Int> = emptyList(),
     // Tier A/B: notification dots, icon appearance and privacy gestures.
     val showNotificationDots: Boolean = false,

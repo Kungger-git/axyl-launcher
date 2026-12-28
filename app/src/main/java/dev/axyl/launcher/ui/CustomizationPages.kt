@@ -1111,6 +1111,7 @@ internal fun HomeSettingsPage(
     onOpenIconPack: () -> Unit,
     onOpenHiddenApps: () -> Unit,
     onOpenIconShape: () -> Unit,
+    onOpenWidgets: () -> Unit,
 ) {
     if (metrics.landscape) {
         Row(
@@ -1126,6 +1127,7 @@ internal fun HomeSettingsPage(
                     actions = actions,
                     onOpenIconPack = onOpenIconPack,
                     onOpenIconShape = onOpenIconShape,
+                    onOpenWidgets = onOpenWidgets,
                 )
             }
             Spacer(Modifier.width(metrics.dp(12f)))
@@ -1152,6 +1154,7 @@ internal fun HomeSettingsPage(
                 actions = actions,
                 onOpenIconPack = onOpenIconPack,
                 onOpenIconShape = onOpenIconShape,
+                onOpenWidgets = onOpenWidgets,
             )
             HomeSettingsRightColumn(
                 metrics = metrics,
@@ -1172,11 +1175,20 @@ private fun HomeSettingsLeftColumn(
     actions: HomeActions,
     onOpenIconPack: () -> Unit,
     onOpenIconShape: () -> Unit,
+    onOpenWidgets: () -> Unit,
 ) {
     val accent = Color(settings.accentColorArgb)
     val selectedPackLabel = iconPacks.firstOrNull { it.packageName == settings.iconPackPackage }?.label
         ?: if (settings.iconPackPackage.isEmpty()) "System icons" else "System icons (selected pack unavailable)"
 SettingsNote("All options apply live and persist across restarts.", metrics)
+SettingsSectionLabel("WIDGETS", metrics)
+SettingsChevronCard(
+    title = "Widgets",
+    subtitle = "Add, move or remove pinned widgets",
+    metrics = metrics,
+    onClick = onOpenWidgets,
+)
+SettingsCardGap(metrics)
 
 SettingsSectionLabel("LAYOUT", metrics)
 SliderSettingCard(
