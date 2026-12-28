@@ -202,22 +202,27 @@ fun FolderRow(
             )
         }
     }
+    val nudgeDirection = if (metrics.mirrored) -1f else 1f
     val pressModifier = Modifier.pressAndHold(
         key = "folder:${folder.id}",
         controller = pressController,
         onTap = { anchor -> onTap(folder, anchor) },
         onLongPress = { anchor -> onLongPress(folder, anchor) },
         state = pressState,
-        nudgeDirection = if (metrics.mirrored) -1f else 1f,
+        nudgeDirection = nudgeDirection,
         onClickLabel = onClickLabel,
         onLongClickLabel = "Folder options for ${folder.name}",
         accent = accent,
+        pillFillsBounds = true,
+        applyTransform = false,
     )
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(metrics.dp(rowPitchDp))
-            .then(pressModifier),
+    PressRowSurface(
+        rowHeight = metrics.dp(rowPitchDp),
+        mirrored = metrics.mirrored,
+        pressState = pressState,
+        nudgeDirection = nudgeDirection,
+        pressModifier = pressModifier,
+        modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

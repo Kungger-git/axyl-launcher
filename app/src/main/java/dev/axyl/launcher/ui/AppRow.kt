@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,8 @@ import dev.axyl.launcher.Tuning
 import dev.axyl.launcher.apps.AppEntry
 import dev.axyl.launcher.notifications.NotificationRules
 import dev.axyl.launcher.ui.press.PressAnchor
+import dev.axyl.launcher.ui.press.PressMotionSpec
+import dev.axyl.launcher.ui.press.PressRowState
 import dev.axyl.launcher.ui.press.PressSheetController
 import dev.axyl.launcher.ui.press.pressAndHold
 import dev.axyl.launcher.ui.press.rememberPressRowState
@@ -131,22 +134,27 @@ fun AppRow(
         }
     }
 
+    val nudgeDirection = if (metrics.mirrored) -1f else 1f
     val pressModifier = Modifier.pressAndHold(
         key = entry.key,
         controller = pressController,
         onTap = { anchor -> onTap(entry, anchor) },
         onLongPress = { anchor -> onLongPress(entry, anchor) },
         state = pressState,
-        nudgeDirection = if (metrics.mirrored) -1f else 1f,
+        nudgeDirection = nudgeDirection,
         onClickLabel = onClickLabel,
         onLongClickLabel = "App options for ${entry.label}",
         accent = accent,
+        pillFillsBounds = true,
+        applyTransform = false,
     )
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(metrics.dp(rowPitchDp))
-            .then(pressModifier),
+    PressRowSurface(
+        rowHeight = metrics.dp(rowPitchDp),
+        mirrored = metrics.mirrored,
+        pressState = pressState,
+        nudgeDirection = nudgeDirection,
+        pressModifier = pressModifier,
+        modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -170,6 +178,52 @@ fun AppRow(
                 badge()
             }
         }
+    }
+}
+
+/**
+ * Shared outer row layout and press-animated surface. The rounded highlight box is the one and
+ * only gesture target for the row, so its resting bounds, rounded shape and drawn pill can never
+ * drift apart; touches outside it fall through to the background and the rest of the row.
+ */
+@Composable
+internal fun PressRowSurface(
+    rowHeight: Dp,
+    mirrored: Boolean,
+    pressState: PressRowState,
+    nudgeDirection: Float,
+    pressModifier: Modifier,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(rowHeight)
+            .graphicsLayer {
+                val s = pressState.scale
+                scaleX = s
+                scaleY = s
+                translationX = pressState.nudgeFraction *
+                    PressMotionSpec.RowNudgeDp.dp.toPx() *
+                    nudgeDirection
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .align(if (mirrored) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(
+                    start = if (mirrored) 0.dp else PressMotionSpec.PillLeadingDp.dp,
+                    end = if (mirrored) PressMotionSpec.PillLeadingDp.dp else 0.dp,
+                )
+                .size(
+                    width = PressMotionSpec.PillWidthDp.dp,
+                    height = PressMotionSpec.PillHeightDp.dp,
+                )
+                .clip(RoundedCornerShape(PressMotionSpec.PillCornerDp.dp))
+                .then(pressModifier),
+        )
+        content()
     }
 }
 

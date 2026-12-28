@@ -78,6 +78,23 @@ class PressMathTest {
     }
 
     @Test
+    fun `rounded rect hit test excludes corner cutouts on resting bounds`() {
+        val w = 254f
+        val h = 50f
+        val r = 14f
+        assertTrue(PressMath.isInsideRoundedRect(Offset(w * 0.5f, h * 0.5f), w, h, r))
+        assertTrue(PressMath.isInsideRoundedRect(Offset(r, h * 0.5f), w, h, r))
+        assertTrue(PressMath.isInsideRoundedRect(Offset(w - r, h * 0.5f), w, h, r))
+        // Exactly on the corner arc is inside; the bounding-box corner is not.
+        assertTrue(PressMath.isInsideRoundedRect(Offset(r - r * 0.707f, r - r * 0.707f), w, h, r))
+        assertFalse(PressMath.isInsideRoundedRect(Offset(1f, 1f), w, h, r))
+        assertFalse(PressMath.isInsideRoundedRect(Offset(w - 1f, h - 1f), w, h, r))
+        assertFalse(PressMath.isInsideRoundedRect(Offset(-1f, h * 0.5f), w, h, r))
+        assertFalse(PressMath.isInsideRoundedRect(Offset(w + 1f, h * 0.5f), w, h, r))
+        assertFalse(PressMath.isInsideRoundedRect(Offset(w * 0.5f, h + 1f), w, h, r))
+    }
+
+    @Test
     fun `pill alpha deepens with hold progress and stays at rest in reduced motion`() {
         assertEquals(PressMotionSpec.PillRestAlpha, PressMath.pillAlpha(1f, 0f, false), 0.0001f)
         assertEquals(PressMotionSpec.PillHeldAlpha, PressMath.pillAlpha(1f, 1f, false), 0.0001f)

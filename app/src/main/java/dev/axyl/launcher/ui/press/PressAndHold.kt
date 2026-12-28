@@ -210,6 +210,8 @@ fun Modifier.pressAndHold(
     onClickLabel: String? = null,
     onLongClickLabel: String? = null,
     accent: Color = PressMotionSpec.PillColor,
+    pillFillsBounds: Boolean = false,
+    applyTransform: Boolean = true,
 ): Modifier {
     if (!enabled) {
         return this.semantics {
@@ -279,9 +281,17 @@ fun Modifier.pressAndHold(
             val alpha = state.pillDrawAlpha
             val bloom = state.pillBloom.value
             if (alpha <= 0.001f || bloom <= 0.001f) return@drawBehind
-            val height = PressMotionSpec.PillHeightDp.dp.toPx()
-            val finalLeft = PressMotionSpec.PillLeadingDp.dp.toPx()
-            val finalRight = finalLeft + PressMotionSpec.PillWidthDp.dp.toPx()
+            val height = if (pillFillsBounds) {
+                size.height
+            } else {
+                PressMotionSpec.PillHeightDp.dp.toPx()
+            }
+            val finalLeft = if (pillFillsBounds) 0f else PressMotionSpec.PillLeadingDp.dp.toPx()
+            val finalRight = if (pillFillsBounds) {
+                size.width
+            } else {
+                finalLeft + PressMotionSpec.PillWidthDp.dp.toPx()
+            }
             val (left, right) = PressMath.pillSpan(
                 touchX = state.touchX.floatValue,
                 finalLeft = finalLeft,
@@ -296,9 +306,18 @@ fun Modifier.pressAndHold(
                 cornerRadius = CornerRadius(PressMotionSpec.PillCornerDp.dp.toPx()),
             )
         }
-        .pointerInput(key, controller, state) {
+        .pointerInput(key, controller, state, pillFillsBounds) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                if (pillFillsBounds && !PressMath.isInsideRoundedRect(
+                        down.position,
+                        size.width.toFloat(),
+                        size.height.toFloat(),
+                        PressMotionSpec.PillCornerDp.dp.toPx(),
+                    )
+                ) {
+                    return@awaitEachGesture
+                }
                 if (!controller.tryBeginPress(token)) return@awaitEachGesture
                 val startTime = down.uptimeMillis
                 val startPosition = down.position
@@ -433,10 +452,16 @@ fun Modifier.pressAndHold(
                 }
             }
         }
-        .graphicsLayer {
-            val s = state.scale
-            scaleX = s
-            scaleY = s
-            translationX = state.nudgeFraction * PressMotionSpec.RowNudgeDp.dp.toPx() * nudgeDirection
-        }
+        .then(
+            if (applyTransform) {
+                Modifier.graphicsLayer {
+                    val s = state.scale
+                    scaleX = s
+                    scaleY = s
+                    translationX = state.nudgeFraction * PressMotionSpec.RowNudgeDp.dp.toPx() * nudgeDirection
+                }
+            } else {
+                Modifier
+            },
+        )
 }

@@ -67,6 +67,27 @@ object PressMath {
     fun exceedsSlop(start: Offset, current: Offset, touchSlopPx: Float): Boolean =
         (current - start).getDistance() > touchSlopPx
 
+    /**
+     * True when [point] lies inside the rounded rectangle [width] x [height] with
+     * [cornerRadius]. Pointer hit testing in Compose uses layout bounds, so clipped rows use
+     * this check on the resting box size to reject touches in the transparent corner cutouts.
+     */
+    fun isInsideRoundedRect(
+        point: Offset,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+    ): Boolean {
+        if (point.x < 0f || point.y < 0f || point.x > width || point.y > height) return false
+        val r = cornerRadius.coerceIn(0f, width.coerceAtMost(height) * 0.5f)
+        if (r <= 0f) return true
+        val nearestX = point.x.coerceIn(r, (width - r).coerceAtLeast(r))
+        val nearestY = point.y.coerceIn(r, (height - r).coerceAtLeast(r))
+        val dx = point.x - nearestX
+        val dy = point.y - nearestY
+        return dx * dx + dy * dy <= r * r
+    }
+
     fun pillAlpha(bloomAlpha: Float, holdProgress: Float, reducedMotion: Boolean): Float {
         val alpha = bloomAlpha.coerceIn(0f, 1f)
         if (reducedMotion) return alpha
