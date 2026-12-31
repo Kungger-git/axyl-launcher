@@ -43,6 +43,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,6 +126,7 @@ private fun SearchOverlayContent(
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboardManager.current
+    val searchLabel = axylString(R.string.search)
     var copied by remember { mutableStateOf(false) }
 
     fun dismiss() {
@@ -234,19 +237,6 @@ private fun SearchOverlayContent(
                 )
                 Spacer(Modifier.width(metrics.dp(Tuning.SearchGlyphGapDp)))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = axylString(R.string.search_hint),
-                            style = customTextStyle(
-                                metrics = metrics,
-                                fontSizeSp = Tuning.SearchFieldFontSizeSp,
-                                weight = FontWeight.Normal,
-                                color = axylSecondaryText,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it.take(80) },
@@ -260,7 +250,8 @@ private fun SearchOverlayContent(
                         cursorBrush = SolidColor(accent),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focusRequester),
+                            .focusRequester(focusRequester)
+                            .semantics { contentDescription = searchLabel },
                     )
                 }
                 val cancelInteraction = remember { MutableInteractionSource() }
@@ -288,45 +279,25 @@ private fun SearchOverlayContent(
                     )
                 }
             }
-            Spacer(Modifier.height(metrics.dp(fieldSpacerDp)))
+            if (query.isNotBlank()) {
+                Spacer(Modifier.height(metrics.dp(fieldSpacerDp)))
 
-            val resultsMax = (panelMax - metrics.dp(
-                panelPaddingDp * 2 + fieldHeightDp + fieldSpacerDp,
-            )).coerceAtLeast(0.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = resultsMax)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                if (query.isBlank()) {
-                    Text(
-                        text = axylString(R.string.search_help),
-                        style = customTextStyle(
-                            metrics = metrics,
-                            fontSizeSp = Tuning.SearchHintFontSizeSp,
-                            weight = FontWeight.Normal,
-                            color = axylSecondaryText,
-                            lineHeightSp = Tuning.SearchHintLineHeightSp,
-                        ),
-                        modifier = Modifier.padding(
-                            horizontal = metrics.dp(4f),
-                            vertical = metrics.dp(Tuning.SearchHintPaddingDp),
-                        ),
-                    )
-                } else {
+                val resultsMax = (panelMax - metrics.dp(
+                    panelPaddingDp * 2 + fieldHeightDp + fieldSpacerDp,
+                )).coerceAtLeast(0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = resultsMax)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     if (results.apps.isNotEmpty()) {
                         SearchSectionHeader(axylString(R.string.search_section_apps), metrics)
                         results.apps.forEach { entry ->
                             val icon = remember(entry.key, iconVersion) { iconFor(entry.key) }
-                            val subtitle = if (entry.isSecondaryProfile) {
-                                axylString(R.string.search_result_subtitle, entry.packageName, entry.profileLabel ?: axylString(R.string.profile_default_label))
-                            } else {
-                                entry.packageName
-                            }
                             SearchResultRow(
                                 title = entry.label,
-                                subtitle = subtitle,
+                                subtitle = null,
                                 metrics = metrics,
                                 accent = accent,
                                 onClickLabel = axylString(R.string.open_app, entry.label),
@@ -431,10 +402,10 @@ private fun SettingsShortcutRow(
     accent: Color,
     onClick: () -> Unit,
 ) {
-    val title = settingsShortcutTitle(shortcut.id)
+    val title = settingsShortcutTitle(shortcut.id, shortcut.label)
     SearchResultRow(
         title = title,
-        subtitle = axylString(R.string.settings_shortcut),
+        subtitle = null,
         metrics = metrics,
         onClickLabel = axylString(R.string.open_settings_shortcut, title),
         onClick = onClick,
@@ -450,7 +421,7 @@ private fun SettingsShortcutRow(
 @Composable
 private fun SearchResultRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     metrics: HomeMetrics,
     onClickLabel: String,
     onClick: () -> Unit,
@@ -482,24 +453,26 @@ private fun SearchResultRow(
                 textAlign = if (metrics.mirrored) TextAlign.End else TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                text = subtitle,
-                style = customTextStyle(
-                    metrics = metrics,
-                    fontSizeSp = Tuning.SearchResultSubtitleFontSizeSp,
-                    weight = FontWeight.Normal,
-                    color = axylSecondaryText,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = if (metrics.mirrored) TextAlign.End else TextAlign.Start,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = customTextStyle(
+                        metrics = metrics,
+                        fontSizeSp = Tuning.SearchResultSubtitleFontSizeSp,
+                        weight = FontWeight.Normal,
+                        color = axylSecondaryText,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = if (metrics.mirrored) TextAlign.End else TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
     val interactionModifier = if (pressController != null && onLongPress != null) {
         Modifier.pressAndHold(
-            key = "search:$title:$subtitle",
+            key = "search:$title:${subtitle.orEmpty()}",
             controller = pressController,
             onTap = { onClick() },
             onLongPress = onLongPress,

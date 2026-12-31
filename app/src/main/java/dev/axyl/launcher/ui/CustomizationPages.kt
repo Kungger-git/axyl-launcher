@@ -1187,11 +1187,10 @@ private fun HomeSettingsLeftColumn(
     val context = LocalContext.current
     val selectedPackLabel = iconPacks.firstOrNull { it.packageName == settings.iconPackPackage }?.label
         ?: if (settings.iconPackPackage.isEmpty()) axylString(R.string.system_icons) else axylString(R.string.system_icons_pack_unavailable)
-SettingsNote(axylString(R.string.settings_live_note), metrics)
 SettingsSectionLabel(axylString(R.string.widgets_section), metrics)
 SettingsChevronCard(
     title = axylString(R.string.widgets_title),
-    subtitle = axylString(R.string.widgets_subtitle),
+    subtitle = null,
     metrics = metrics,
     onClick = onOpenWidgets,
 )

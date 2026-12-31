@@ -740,9 +740,6 @@ object Tuning {
     const val SearchSectionLabelFontSizeSp = 12f
     const val SearchSectionLabelTopDp = 12f
     const val SearchSectionLabelBottomDp = 4f
-    const val SearchHintFontSizeSp = 14.5f
-    const val SearchHintLineHeightSp = 20f
-    const val SearchHintPaddingDp = 18f
     const val SearchMaxAppResults = 8
     const val SearchCloseGlyphDp = 18f
     const val SearchCloseSizeDp = 36f

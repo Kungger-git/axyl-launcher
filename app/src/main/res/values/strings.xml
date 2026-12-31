@@ -95,21 +95,17 @@
 
     <!-- Search -->
     <string name="search">Search</string>
-    <string name="search_hint">Search apps, calculate, or find settings</string>
     <string name="cancel_search">Cancel search</string>
-    <string name="search_help">Search apps by name, initials or package, type a calculation like (12+4)*3, or find a settings shortcut.</string>
     <string name="search_section_apps">APPS</string>
     <string name="search_section_calculator">CALCULATOR</string>
     <string name="search_section_settings">SETTINGS</string>
     <string name="search_section_web">WEB</string>
-    <string name="search_result_subtitle">%1$s · %2$s</string>
     <string name="search_copied">Copied</string>
     <string name="search_copy_hint">Tap to copy result</string>
     <string name="search_copy_result">Copy %1$s</string>
     <string name="search_web_title">Search the web for “%1$s”</string>
     <string name="browser">Browser</string>
     <string name="search_web">Search the web for %1$s</string>
-    <string name="settings_shortcut">Settings shortcut</string>
     <string name="open_settings_shortcut">Open %1$s settings</string>
 
     <!-- Widget page / widget sheet -->
@@ -264,10 +260,8 @@
     <!-- Home Screen Settings -->
     <string name="system_icons">System icons</string>
     <string name="system_icons_pack_unavailable">System icons (selected pack unavailable)</string>
-    <string name="settings_live_note">All options apply live and persist across restarts.</string>
     <string name="widgets_section">WIDGETS</string>
     <string name="widgets_title">Widgets</string>
-    <string name="widgets_subtitle">Add, move or remove pinned widgets</string>
     <string name="layout_section">LAYOUT</string>
     <string name="icon_size">Icon size</string>
     <string name="row_spacing">Row spacing</string>

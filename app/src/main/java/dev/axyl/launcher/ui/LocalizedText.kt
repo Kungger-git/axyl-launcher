@@ -50,11 +50,11 @@ fun temperatureUnitTitle(unit: TemperatureUnit): String = axylString(
     },
 )
 
-/** Localized title for a Settings shortcut key. */
+/** Localized title for a Settings shortcut key, falling back to its own label. */
 @Composable
 @ReadOnlyComposable
-fun settingsShortcutTitle(key: String): String = axylString(
-    when (key) {
+fun settingsShortcutTitle(key: String, fallback: String): String {
+    val title = when (key) {
         "wifi" -> R.string.shortcut_wifi
         "bluetooth" -> R.string.shortcut_bluetooth
         "battery" -> R.string.shortcut_battery
@@ -66,6 +66,7 @@ fun settingsShortcutTitle(key: String): String = axylString(
         "lock_screen" -> R.string.shortcut_lock_screen
         "accessibility" -> R.string.shortcut_accessibility
         "about_phone" -> R.string.shortcut_about_phone
-        else -> R.string.settings_shortcut
-    },
-)
+        else -> null
+    }
+    return if (title != null) axylString(title) else fallback
+}
